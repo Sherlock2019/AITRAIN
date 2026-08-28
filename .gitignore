@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Per-learner lab workspaces and the cohort/feedback state written at runtime.
+labs/
+cache/
+*.log
+
+.env
+*.pem
+*.key
+
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Training Lab &middot; OpenCenter</title>
+  <link rel="stylesheet" href="/static/ios-theme.css?v={{ cache_bust or '1' }}">
+  <link rel="stylesheet" href="/static/dashboard.css?v={{ cache_bust or '1' }}">
+  <style>
+    /* In the dashboard one stage is visible at a time and activateStage() adds
+       .active to it. This app has a single panel, so show it unconditionally
+       rather than shipping the stage machinery to toggle one thing. */
+    #panel-s_train { display: block !important; }
+
+    html, body { margin: 0; padding: 0; background: #F2F2F7; }
+    .panel-area { padding: 0 24px 40px; }
+
+    .ait-bar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 14px 24px; margin-bottom: 8px;
+      background: #fff; border-bottom: 1px solid rgba(60, 60, 67, .29);
+    }
+    .ait-bar b { font-size: 15px; font-weight: 700; color: #000; letter-spacing: -.01em; }
+    .ait-bar span { font-size: 12.5px; color: rgba(60, 60, 67, .6); }
+    .ait-bar .ait-who {
+      margin-left: auto; font-size: 12px; font-weight: 600;
+      color: #0040DD; background: #F0F6FF; border: 1px solid rgba(0, 122, 255, .28);
+      border-radius: 980px; padding: 6px 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ait-bar">
+    <b>AI Training Lab</b>
+    <span>OpenCenter boot camp, advanced curriculum, Kafka, enterprise AI and certification</span>
+    <span class="ait-who" id="ait-who">lab session &mdash;</span>
+  </div>
+
+  {# Shared lab plumbing (session bootstrap, CSRF, ocLab* helpers, run-cmd
+     wrapper) must load before the bands that call into it. #}
+  {% include "partials/_oc_lab_prelude.html" %}
+
+  <div class="panel-area">
+    {% include "partials/_panel_training.html" %}
+  </div>
+
+  {# Collapsible stage cards, the run-cmd hook and the shared OpenRC importer.
+     These run against band markup, so they load after it. #}
+  {% include "partials/_oc_lab_scripts.html" %}
+
+  <script>
+    /* Surface who the lab session belongs to. The endpoint is the same one the
+       bands use; a failure here must not stop the labs from working. */
+    fetch('/api/opencenter/lab-session')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        var el = document.getElementById('ait-who');
+        if (!el) return;
+        var who = d.learner || d.name || d.subject || 'guest';
+        el.textContent = who + (d.lab_id ? ' · lab ' + d.lab_id : '');
+      })
+      .catch(function () {});
+  </script>
+
+</body>
+</html>

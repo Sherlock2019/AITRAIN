@@ -1,0 +1,262 @@
+{# Lifted verbatim from cloudmaxnew workflow_dashboard/templates/partials/_panel_s2_opencenter.html lines 8900-8966, 8968-9160. #}
+    <script>
+    (function(){
+      // Collapse OpenCenter Quick Start stage cards by default, like the Prerequisites accordion.
+      // Cards keep their existing markup; we only move everything after the header row into a
+      // hideable wrapper and toggle it on click / auto-expand it when a Run happens.
+      function setupCollapsibleStages(prefix){
+        document.querySelectorAll('.ocqs-card[id^="' + prefix + '-step-"]').forEach(function(card){
+          if (card.dataset.ocCollapsible) return;
+          var head = card.querySelector(':scope > div[style*="display:flex"]');
+          if (!head || !head.querySelector('.ocqs-step-num')) return; // skip non-standard cards (e.g. destructive stage)
+          card.dataset.ocCollapsible = '1';
+          var body = document.createElement('div');
+          body.className = 'oc-card-body';
+          body.style.display = 'none';
+          var node = head.nextSibling;
+          var toMove = [];
+          while (node){ toMove.push(node); node = node.nextSibling; }
+          toMove.forEach(function(n){ body.appendChild(n); });
+          card.appendChild(body);
+          head.style.cursor = 'pointer';
+          var chev = document.createElement('span');
+          chev.textContent = '▸';
+          chev.style.marginLeft = 'auto';
+          chev.style.fontSize = '12px';
+          chev.style.fontWeight = '800';
+          chev.style.color = '#64748b';
+          head.appendChild(chev);
+          card._ocBody = body;
+          card._ocChev = chev;
+          head.addEventListener('click', function(){
+            var isOpen = body.style.display !== 'none';
+            body.style.display = isOpen ? 'none' : 'block';
+            chev.textContent = isOpen ? '▸' : '▾';
+          });
+        });
+      }
+      setupCollapsibleStages('ocqs');
+      setupCollapsibleStages('ocqp');
+
+      // Auto-expand the stage a Run/AutoRun step belongs to, so output stays visible.
+      window.ocExpandStageCard = function(el){
+        if (!el) return;
+        var card = el.closest ? el.closest('.ocqs-card') : null;
+        if (card && card._ocBody && card._ocBody.style.display === 'none'){
+          card._ocBody.style.display = 'block';
+          if (card._ocChev) card._ocChev.textContent = '▾';
+        }
+      };
+
+      function hookRunCmd(name){
+        var orig = window[name];
+        if (typeof orig !== 'function') return;
+        window[name] = function(cmdId, outId, btnId){
+          var anchor = document.getElementById(btnId) || document.getElementById(cmdId);
+          window.ocExpandStageCard(anchor);
+          return orig.apply(this, arguments);
+        };
+      }
+      hookRunCmd('ocqsRunCmd');
+      hookRunCmd('ocqpRunCmd');
+
+      document.addEventListener('DOMContentLoaded', function(){
+        setupCollapsibleStages('ocqs');
+        setupCollapsibleStages('ocqp');
+      });
+    })();
+    </script>
+
+    <!-- OpenRC import: shared by the ocqs and ocqp Cloud Credentials panels. -->
+    <script>
+    (function(){
+      // Parse an OpenRC / clouds.sh export file into a plain {VAR: value} map.
+      // Quote-aware on purpose: an API key containing '#' is legal, and stripping
+      // comments before honouring quotes would silently truncate it mid-secret.
+      window.ocqsParseOpenRCText = function(text){
+        var vars = {}, literal = {};
+        String(text == null ? '' : text).split(/\r?\n/).forEach(function(raw){
+          var line = String(raw).trim();
+          if (!line || line.charAt(0) === '#') return;
+          var m = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([\s\S]*)$/);
+          if (!m) return;
+          var key = m[1], rest = m[2].trim(), val = '';
+          var q = rest.charAt(0);
+          if (q === '"' || q === "'"){
+            var end = -1;
+            for (var i = 1; i < rest.length; i++){
+              var c = rest.charAt(i);
+              if (c === '\\' && q === '"'){ i++; continue; }
+              if (c === q){ end = i; break; }
+            }
+            val = end === -1 ? rest.slice(1) : rest.slice(1, end);
+            // An escaped \$ is a literal '$' and must survive the expansion pass
+            // below, so park it on a sentinel and restore it afterwards.
+            if (q === '"') val = val.replace(/\\(["$`\\])/g, function(_, c){
+              return c === '$' ? '\u0000DLR\u0000' : c;
+            });
+            // Single quotes suppress expansion in a shell; a password of
+            // 'p$ssword' must survive verbatim rather than lose '$ssword'.
+            if (q === "'") literal[key] = true;
+          } else {
+            // Unquoted: '#' only opens a comment at a word boundary.
+            val = rest.replace(/(^|\s)#[\s\S]*$/, '').trim();
+          }
+          vars[key] = val;
+        });
+        // Expand $VAR / ${VAR}. Two passes cover the usual one-level chains;
+        // anything still unresolved becomes '' exactly as a shell would leave it.
+        for (var pass = 0; pass < 2; pass++){
+          Object.keys(vars).forEach(function(k){
+            if (literal[k]) return;
+            vars[k] = vars[k].replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+              function(_, a, b){ var n = a || b; return vars[n] == null ? '' : vars[n]; });
+          });
+        }
+        // Put escaped dollars back now that expansion is done.
+        Object.keys(vars).forEach(function(k){
+          vars[k] = vars[k].split('\u0000DLR\u0000').join('$');
+        });
+        var authType = String(vars.OS_AUTH_TYPE || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        var isAppCred = authType === 'v3applicationcredential' || !!vars.OS_APPLICATION_CREDENTIAL_ID;
+        var apiVer = String(vars.OS_IDENTITY_API_VERSION || '');
+        var isV2 = !isAppCred && (apiVer === '2' || apiVer === '2.0');
+        return { vars: vars, isAppCred: isAppCred, isV2: isV2 };
+      };
+
+      // Populate one panel's credential fields. prefix is 'ocqs' or 'ocqp'.
+      window.ocqsImportOpenRCInto = function(prefix, input){
+        var file = input && input.files && input.files[0];
+        var nameEl = document.getElementById(prefix + '-openrc-filename');
+        var statEl = document.getElementById(prefix + '-openrc-status');
+        var say = function(msg, color){
+          if (statEl){ statEl.textContent = msg; statEl.style.color = color; }
+        };
+        if (!file){ say('', ''); return; }
+        if (nameEl){ nameEl.textContent = file.name; nameEl.style.fontStyle = 'normal'; }
+        say('reading...', '#0369a1');
+
+        var reader = new FileReader();
+        reader.onerror = function(){ say('✗ could not read file', '#dc2626'); };
+        reader.onload = function(e){
+          var parsed, v;
+          try {
+            parsed = window.ocqsParseOpenRCText(e.target.result);
+            v = parsed.vars;
+          } catch (err){ say('✗ parse failed: ' + err.message, '#dc2626'); return; }
+
+          if (!Object.keys(v).length){
+            say('✗ no OS_* variables found — is this an OpenRC file?', '#dc2626');
+            return;
+          }
+
+          var filled = [], missing = [];
+          var set = function(id, val, label){
+            var el = document.getElementById(prefix + '-' + id);
+            if (!el) return;
+            if (val == null || val === ''){ if (label) missing.push(label); return; }
+            el.value = val;
+            el.dispatchEvent(new Event('input'));
+            if (label) filled.push(label);
+          };
+
+          // Auth type first: it decides which field group is visible.
+          var sel = document.getElementById(prefix + '-authtype');
+          if (sel){
+            sel.value = parsed.isAppCred ? 'v3applicationcredential' : 'password';
+            var toggle = window[prefix + 'ToggleAuthType'];
+            if (typeof toggle === 'function') toggle();
+          }
+
+          set('authurl', v.OS_AUTH_URL, 'auth URL');
+
+          // Region is a fixed dropdown; an OpenRC from another region must not be
+          // dropped on the floor, so add the option rather than ignore it.
+          var region = String(v.OS_REGION_NAME || '').trim().toUpperCase();
+          var regEl = document.getElementById(prefix + '-region');
+          if (region && regEl){
+            var found = false;
+            for (var i = 0; i < regEl.options.length; i++){
+              if (String(regEl.options[i].value).toUpperCase() === region){ regEl.selectedIndex = i; found = true; break; }
+            }
+            if (!found){
+              var opt = document.createElement('option');
+              opt.value = region; opt.textContent = region;
+              regEl.appendChild(opt); regEl.value = region;
+            }
+            regEl.dispatchEvent(new Event('change'));
+            filled.push('region');
+          } else if (!region){ missing.push('region'); }
+
+          // An application credential is already project-scoped, so a missing
+          // project ID is normal there and must not raise a warning.
+          set('projectid', v.OS_PROJECT_ID || v.OS_TENANT_ID,
+              parsed.isAppCred ? null : 'project ID');
+
+          if (parsed.isAppCred){
+            set('credid', v.OS_APPLICATION_CREDENTIAL_ID, 'credential ID');
+            set('credsec', v.OS_APPLICATION_CREDENTIAL_SECRET, 'credential secret');
+          } else {
+            set('username', v.OS_USERNAME, 'username');
+            set('password', v.OS_PASSWORD, 'password');
+            set('userdomain', v.OS_USER_DOMAIN_NAME || v.OS_USER_DOMAIN_ID || v.OS_PROJECT_DOMAIN_NAME, 'user domain');
+            set('projdomain', v.OS_PROJECT_DOMAIN_NAME || v.OS_PROJECT_DOMAIN_ID || v.OS_USER_DOMAIN_NAME, 'project domain');
+          }
+
+          ['Update', 'ReqCheck', 'Persist', 'Save'].forEach(function(fn){
+            var f = window[prefix + fn];
+            if (typeof f === 'function'){ try { f(); } catch (err){} }
+          });
+
+          var kind = parsed.isAppCred ? 'Application Credential'
+                                      : (parsed.isV2 ? 'v2 Password' : 'v3 Password');
+          if (missing.length){
+            // Most common cause: the file ends with `read -sr OS_PASSWORD_INPUT`,
+            // which prompts interactively and so carries no secret at all.
+            say('⚠ ' + kind + ' — filled ' + filled.length +
+                ' field(s); enter manually: ' + missing.join(', '), '#d97706');
+          } else {
+            say('✓ ' + kind + ' — all ' + filled.length + ' field(s) populated', '#15803d');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      window.ocqsParseOpenRC = function(input){ return window.ocqsImportOpenRCInto('ocqs', input); };
+      window.ocqpParseOpenRC = function(input){ return window.ocqsImportOpenRCInto('ocqp', input); };
+
+      // Hide the floating output terminal. The terminal covers the bottom-right
+      // of the page, and the only other way back was a "Show / Hide" button far
+      // up the page, so leave a fixed restore chip behind rather than a dead end.
+      window.octHideTerminal = function(prefix){
+        var term = document.getElementById(prefix + '-term-float');
+        if (!term) return;
+        term.style.display = 'none';
+
+        var chipId = prefix + '-term-restore';
+        var chip = document.getElementById(chipId);
+        if (!chip){
+          chip = document.createElement('button');
+          chip.id = chipId;
+          chip.type = 'button';
+          chip.innerHTML = '&#128421; Show terminal';
+          chip.title = 'Reopen the OpenCenter output terminal';
+          chip.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;' +
+            'background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:999px;' +
+            'padding:8px 16px;font-size:12px;font-weight:800;cursor:pointer;' +
+            'box-shadow:0 4px 14px rgba(0,0,0,.35);';
+          chip.onclick = function(){ window.octShowTerminal(prefix); };
+          document.body.appendChild(chip);
+        }
+        chip.style.display = '';
+      };
+
+      window.octShowTerminal = function(prefix){
+        var term = document.getElementById(prefix + '-term-float');
+        // The wrapper is a flex column; restoring to 'block' would break its layout.
+        if (term) term.style.display = 'flex';
+        var chip = document.getElementById(prefix + '-term-restore');
+        if (chip) chip.style.display = 'none';
+      };
+    })();
+    </script>

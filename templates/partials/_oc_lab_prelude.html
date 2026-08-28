@@ -1,0 +1,580 @@
+{# Lifted verbatim from cloudmaxnew workflow_dashboard/templates/partials/_panel_s2_opencenter.html lines 1-579. #}
+    <script>
+    (function(){
+      if (window.ocTrainingLab) return;
+      var nativeFetch = window.fetch.bind(window);
+      var NativeEventSource = window.EventSource;
+      var lab = window.ocTrainingLab = { data:null, error:null };
+      function renderLabIdentity(data){
+        if(!data) return;
+        var badge = document.getElementById('oc-training-lab-badge');
+        if (badge) badge.textContent = data.learner + ' · isolated lab ' + data.lab_id;
+        ['ocqs','ocqp'].forEach(function(prefix){
+          var learner=document.getElementById(prefix+'-learner-name');
+          var labId=document.getElementById(prefix+'-learner-lab');
+          var status=document.getElementById(prefix+'-learner-status');
+          var role=document.getElementById(prefix+'-learner-role');
+          var cohort=document.getElementById(prefix+'-learner-cohort');
+          var dot=document.getElementById(prefix+'-navdot-A');
+          if(learner) learner.textContent=data.learner;
+          if(labId) labId.textContent=data.lab_id;
+          if(status){
+            status.textContent=data.sso_authenticated ? 'SSO identity verified' :
+              (data.identity_source==='manual-training-login' ? 'Manual '+(data.role||'Student')+' session' : 'SSO unavailable · choose a fallback role below');
+            status.style.color=data.sso_authenticated ? '#15803d' : '#b45309';
+          }
+          if(role) role.textContent=data.role || 'Student';
+          if(cohort) cohort.textContent=data.cohort || 'OpenCenter Quick Start';
+          var fallback=document.getElementById(prefix+'-manual-login');
+          if(fallback) fallback.style.display=data.sso_authenticated ? 'none' : 'block';
+          if(dot) dot.classList.add(data.sso_authenticated ? 'pass' : 'run');
+        });
+        renderWelcome(data);
+      }
+
+      // Big on-page welcome + one Jarvis announcement per identity.
+      // renderLabIdentity runs on both the SSO path and the manual-login path,
+      // so the announcement is keyed on learner+role rather than fired blindly.
+      var lastAnnounced = null;
+      function renderWelcome(data){
+        var name = data.learner || 'learner';
+        var role = data.role || 'Student';
+
+        // Personalize the cluster identity defaults per student instead of
+        // every learner colliding on the same generic myorg/cluster1. Only
+        // overwrites a field that is still empty, or still holds whichever
+        // default it was auto-filled with a moment ago (before identity
+        // resolved) - never something the learner actually typed.
+        //
+        // The page loads anonymously before any identity is known, so the
+        // server's own suggested_org/suggested_cluster (lab-<session-hash>)
+        // fill the fields first - then renderWelcome runs a moment later once
+        // a real name resolves (SSO, or "Start Student session" after page
+        // load). Resolving a real identity mints a NEW lab_id server-side
+        // (the anonymous and authenticated states are different sessions),
+        // so THIS render's data.suggested_org is a different hash than
+        // whatever the earlier anonymous render already wrote into the
+        // field - an exact-match comparison against the current call's
+        // suggestion can never catch it. Match the shape instead: anything
+        // that still looks like an auto-generated lab-<hash> /
+        // first-cluster-<hash> placeholder, from any session, is safe to
+        // personalize over. Without this, the field already looks
+        // "non-generic" even though the learner never typed it, and
+        // lab-<hash> wins over lab-<name> permanently.
+        var isAutoOrgPlaceholder = /^lab-[0-9a-f]{6,}$/i;
+        var isAutoClusterPlaceholder = /^first-cluster-[0-9a-f]{6,}$/i;
+        var studentSlug = String(name || '').trim().toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        if (studentSlug && studentSlug !== 'learner') {
+          var priorOrgDefault = window.OCQS_DEFAULT_ORG;
+          var priorClusterDefault = window.OCQS_DEFAULT_CLUSTER;
+          // lab-<name> keeps the same "lab-" prefix the server's own
+          // suggested_org/suggested_cluster already use (lab-<session-hash>),
+          // just swapping the anonymous hash for the learner's actual name.
+          window.OCQS_DEFAULT_ORG = 'lab-' + studentSlug;
+          window.OCQS_DEFAULT_CLUSTER = studentSlug + '-cluster1';
+          ['ocqs', 'ocqp'].forEach(function (prefix) {
+            var orgInput = document.getElementById(prefix + '-org');
+            if (orgInput) {
+              var ov = (orgInput.value || '').trim();
+              if (!ov || ov === priorOrgDefault || isAutoOrgPlaceholder.test(ov)) orgInput.value = window.OCQS_DEFAULT_ORG;
+            }
+            var clusterInput = document.getElementById(prefix + '-cluster');
+            if (clusterInput) {
+              var cv = (clusterInput.value || '').trim();
+              if (!cv || cv === priorClusterDefault || isAutoClusterPlaceholder.test(cv)) clusterInput.value = window.OCQS_DEFAULT_CLUSTER;
+            }
+          });
+        }
+
+        ['ocqs','ocqp'].forEach(function(prefix){
+          var banner=document.getElementById(prefix+'-welcome-banner');
+          var line=document.getElementById(prefix+'-welcome-line');
+          var sub=document.getElementById(prefix+'-welcome-sub');
+          if(!banner) return;
+          if(line) line.textContent='Welcome '+name+', you are the '+role+' of this session';
+          if(sub) sub.textContent='OpenCenter Boot Camp · '+(data.cohort||'OpenCenter Quick Start')+' · isolated lab '+(data.lab_id||'');
+          banner.style.display='block';
+        });
+        var key=name+'|'+role+'|'+(data.lab_id||'');
+        if(key===lastAnnounced) return;
+        lastAnnounced=key;
+        if(typeof window.jarvisAnnounce!=='function') return;
+        // The Quick Start window is reached by navigation, so it carries no user
+        // activation and Chrome will refuse to speak. Try now; if nothing is
+        // speaking shortly after, replay on the learner's first interaction.
+        var script =
+          'Welcome '+name+', '+role+', to OpenCenter Boot Camp. '+
+          'The goal of this lab is to deploy your first OpenCenter cluster in an isolated training sandbox, '+
+          'using your own cloud and Git credentials. You will install the CLI, initialise the cluster, '+
+          'configure credentials, validate the configuration, generate GitOps, and deploy. '+
+          'Your output is a working cluster with three control plane nodes and two worker nodes, '+
+          'GitOps with Flux C D, encrypted secrets, and an exportable blueprint with all passwords, '+
+          'tokens and secrets redacted. Expect ten to fifteen minutes of setup, '+
+          'then thirty to fifty minutes of infrastructure provisioning.';
+        function announce(){ try{ window.jarvisAnnounce(script); }catch(e){} }
+        announce();
+        // If the autoplay policy swallowed it, replay on first interaction.
+        setTimeout(function(){
+          var synth=window.speechSynthesis;
+          if(synth && (synth.speaking||synth.pending)) return;
+          function retry(){
+            document.removeEventListener('pointerdown',retry,true);
+            document.removeEventListener('keydown',retry,true);
+            announce();
+          }
+          document.addEventListener('pointerdown',retry,true);
+          document.addEventListener('keydown',retry,true);
+        },700);
+      }
+      lab.ready = nativeFetch('/api/opencenter/lab-session', {
+        credentials:'same-origin',
+        headers:{'Accept':'application/json'}
+      }).then(function(response){
+        if (!response.ok) throw new Error('Unable to initialize the OpenCenter training lab');
+        return response.json();
+      }).then(function(data){
+        lab.data = data;
+        renderLabIdentity(data);
+        [['ocqs-org',data.suggested_org],['ocqs-cluster',data.suggested_cluster],
+         ['ocqp-org',data.suggested_org],['ocqp-cluster',data.suggested_cluster]].forEach(function(pair){
+          var input=document.getElementById(pair[0]);
+          // Only overwrite a still-default field. Both the old placeholders and
+          // the current defaults count, or a lab session stops seeding its
+          // suggested names the moment the defaults change.
+          if(input && (!input.value || /^(my-org|my-cluster|myorg|cluster1)$/.test(input.value))){
+            input.value=pair[1];
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+          }
+        });
+        return data;
+      }).catch(function(error){
+        lab.error = error;
+        var badge = document.getElementById('oc-training-lab-badge');
+        if (badge) badge.textContent = 'Lab initialization failed - reload to retry';
+        ['ocqs','ocqp'].forEach(function(prefix){
+          var status=document.getElementById(prefix+'-learner-status');
+          var dot=document.getElementById(prefix+'-navdot-A');
+          var fallback=document.getElementById(prefix+'-manual-login');
+          if(status){status.textContent=error.message;status.style.color='#dc2626';}
+          if(dot) dot.classList.add('fail');
+          if(fallback) fallback.style.display='block';
+        });
+        throw error;
+      });
+
+      function protectedLabUrl(input){
+        var value = typeof input === 'string' ? input : ((input && input.url) || '');
+        value=String(value).split('?')[0];
+        return [
+          '/api/opencenter/lab-session','/api/opencenter/cohort-review','/api/opencenter/lab-result','/api/opencenter/lab-feedback',
+          '/api/opencenter/lab-feedback-answer','/api/opencenter/training-log',
+          '/api/opencenter/training-log.csv',
+          '/api/opencenter/deploy-readiness','/api/opencenter/clusters','/api/opencenter/export-bundle',
+          '/api/opencenter/restore-bundle','/api/openstack/quota-check',
+          '/api/openstack/force-delete-security-group','/api/openstack/free-fips',
+          '/api/openstack/ensure-appcred','/api/openstack/networks','/api/openrc/patch-config',
+          '/api/openrc/read-config','/api/openrc/save-config','/api/openrc/edit-config',
+          '/api/stream/run-cmd'
+        ].indexOf(value)!==-1;
+      }
+      /* Re-read the session and swap in the new CSRF token. Starting a role
+         session mints a fresh token server-side; the tab that submitted the
+         login keeps the old one and every protected call then fails with
+         "invalid OpenCenter lab session token". */
+      lab.refresh = function(){
+        lab.ready = nativeFetch('/api/opencenter/lab-session', {
+          credentials:'same-origin', headers:{'Accept':'application/json'}
+        }).then(function(response){
+          if(!response.ok) throw new Error('Unable to refresh the OpenCenter lab session');
+          return response.json();
+        }).then(function(data){ lab.data=data; renderLabIdentity(data); return data; });
+        return lab.ready;
+      };
+
+      window.fetch = function(input, options){
+        if (!protectedLabUrl(input)) return nativeFetch(input, options);
+        return lab.ready.then(function(data){
+          var next = Object.assign({}, options || {});
+          var headers = new Headers(next.headers || {});
+          // lab.data is kept current by refresh(); `data` is whatever the
+          // promise resolved to when this tab first loaded.
+          headers.set('X-OpenCenter-Lab-CSRF', (lab.data && lab.data.csrf) || data.csrf);
+          next.headers = headers;
+          next.credentials = 'same-origin';
+          return nativeFetch(input, next);
+        });
+      };
+
+      window.ocLabSafeState = function(value){
+        var safe = Object.assign({}, value || {});
+        ['password','credSec','tokVal'].forEach(function(key){ delete safe[key]; });
+        safe.credentialsPersisted = false;
+        return safe;
+      };
+      window.ocLabRedact = function(value){
+        return String(value || '')
+          .replace(/((?:password|secret|token|application_credential_secret)\s*[:=]\s*)\S+/ig,'$1[REDACTED]');
+      };
+      // Some documented install steps (piping a remote script to a shell
+      // interpreter, or a sudo-based system install) can never pass the lab's
+      // command policy - the shared sandbox intentionally refuses to execute
+      // arbitrary fetched code or touch host paths outside the isolated
+      // per-learner directory. Rather than let the learner hit a bare
+      // "[ERROR] ..." after clicking Run, say so up front and point at the
+      // path that does work inside the lab.
+      window.ocLabExplainUnrunnable = function(outId, why){
+        var out = document.getElementById(outId);
+        if (out) out.textContent = '$ not runnable in the shared lab\n' + why;
+      };
+      // GitHub rejects an OpenCenter-generated deploy key until its .pub half
+      // is registered on the repo - there was previously no way to see that
+      // content without leaving the lab. read-config already resolves any
+      // path through this learner's sandboxed home (the same resolver used
+      // for the config YAML), so this reuses it rather than adding a new
+      // endpoint just to read one more file.
+      function ocLabShowPublicKey(prefix, sshInputId, outId, copyId, statusId){
+        var raw = (document.getElementById(sshInputId)||{}).value || window.ocOpenCenterSSHKey(prefix);
+        var pubPath = raw.replace(/\.pub$/,'') + '.pub';
+        var out = document.getElementById(outId);
+        var copyBtn = document.getElementById(copyId);
+        var status = document.getElementById(statusId);
+        if(status){ status.textContent='Loading...'; status.style.color='#64748b'; }
+        return fetch('/api/openrc/read-config?path='+encodeURIComponent(pubPath))
+          .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+          .then(function(result){
+            if(!result.ok || !result.d.ok) throw new Error((result.d&&result.d.error) || 'could not read the public key');
+            var content = (result.d.content||'').trim();
+            if(!content){
+              if(status){ status.textContent='No key yet - run Stage 2 (cluster init) first, it generates this pair.'; status.style.color='#b45309'; }
+              if(out) out.style.display='none';
+              if(copyBtn) copyBtn.style.display='none';
+              return;
+            }
+            if(out){ out.textContent=content; out.style.display='block'; }
+            if(copyBtn) copyBtn.style.display='inline-block';
+            if(status){ status.textContent='Copy this into the repo’s Deploy Keys (with write access), or your GitHub account’s SSH keys.'; status.style.color='#15803d'; }
+          })
+          .catch(function(error){
+            if(status){ status.textContent=error.message; status.style.color='#dc2626'; }
+            if(out) out.style.display='none';
+            if(copyBtn) copyBtn.style.display='none';
+          });
+      }
+      function ocLabCopyPublicKey(outId, button){
+        var out = document.getElementById(outId);
+        if(!out || !out.textContent) return;
+        navigator.clipboard.writeText(out.textContent).then(function(){
+          if(button){ var old=button.textContent; button.textContent='✓ Copied'; setTimeout(function(){ button.textContent=old; },1200); }
+        });
+      }
+      window.ocqsShowPublicKey = function(){ ocLabShowPublicKey('ocqs','ocqs-sshkey','ocqs-pubkey-out','ocqs-pubkey-copy','ocqs-pubkey-status'); };
+      window.ocqsCopyPublicKey = function(btn){ ocLabCopyPublicKey('ocqs-pubkey-out', btn); };
+      window.ocqpShowPublicKey = function(){ ocLabShowPublicKey('ocqp','ocqp-sshkey','ocqp-pubkey-out','ocqp-pubkey-copy','ocqp-pubkey-status'); };
+      window.ocqpCopyPublicKey = function(btn){ ocLabCopyPublicKey('ocqp-pubkey-out', btn); };
+
+      // The token FIELD only ever fed a masked "echo ••••••••••••> file" preview
+      // into the runnable command box - since the preview and the executed text
+      // are the same DOM element, clicking Run there wrote the mask characters
+      // themselves to disk, never the real token. Save it directly via
+      // save-config instead, the same endpoint the config-file editor already
+      // uses, so the real value only ever travels in a POST body, never through
+      // anything rendered on screen or replayable from the terminal log.
+      function ocLabSaveGitToken(prefix, tokValId, tokFileId, statusId){
+        var value = (document.getElementById(tokValId)||{}).value || '';
+        var path = (document.getElementById(tokFileId)||{}).value ||
+          '$HOME/.config/opencenter/tokens/git-token.txt';
+        var status = document.getElementById(statusId);
+        if(!value.trim()){
+          if(status){ status.textContent='Enter a token first.'; status.style.color='#dc2626'; }
+          return;
+        }
+        if(status){ status.textContent='Saving...'; status.style.color='#64748b'; }
+        return fetch('/api/openrc/save-config', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({path:path, content: value.trim() + '\n'})
+        }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+          .then(function(result){
+            if(!result.ok || !result.d.ok) throw new Error((result.d&&result.d.error) || 'save failed');
+            if(status){ status.textContent='✓ Saved to '+path; status.style.color='#15803d'; }
+          }).catch(function(error){
+            if(status){ status.textContent=error.message; status.style.color='#dc2626'; }
+          });
+      }
+      window.ocqsSaveGitToken = function(){ ocLabSaveGitToken('ocqs','ocqs-tokval','ocqs-tokfile','ocqs-tokval-save-status'); };
+      window.ocqpSaveGitToken = function(){ ocLabSaveGitToken('ocqp','ocqp-tokval','ocqp-tokfile','ocqp-tokval-save-status'); };
+
+      // Let a student create their own GitOps repo instead of relying on the
+      // shared lab one. GitHub's device flow (gh auth login --web) prints a
+      // one-time code and a github.com/login/device URL and then polls in the
+      // background - the browser approval happens entirely on GitHub's own
+      // site, so no token is ever typed into this form. gh persists the
+      // resulting auth under this lab session's own $HOME, so Step B can reuse
+      // it without asking again.
+      function ocLabRunOwnGitOpsAuth(prefix){
+        var cmdEl=document.getElementById(prefix+'-cmd-owngitops-auth');
+        var out=document.getElementById(prefix+'-out-owngitops-auth');
+        var btn=document.getElementById(prefix+'-run-owngitops-auth');
+        var cmd=(cmdEl&&cmdEl.textContent||'').trim();
+        if(!cmd||!out) return;
+        out.textContent='$ '+cmd.split('\n')[0]+'...\n';
+        if(btn){btn.disabled=true;btn.textContent='Waiting for you to finish in your browser...';}
+        var es=new EventSource('/api/stream/run-cmd?cmd='+encodeURIComponent(cmd));
+        es.onmessage=function(e){
+          out.textContent+=e.data+'\n';
+          out.scrollTop=out.scrollHeight;
+          if(e.data.indexOf('[EXIT')===0||e.data.indexOf('[ERROR]')===0){
+            es.close();
+            if(btn){btn.disabled=false;btn.textContent='▶ Run — watch below for your one-time code';}
+          }
+        };
+        es.onerror=function(){ es.close(); if(btn){btn.disabled=false;btn.textContent='▶ Run — watch below for your one-time code';} };
+      }
+      window.ocqsAuthenticateGitHub=function(){ ocLabRunOwnGitOpsAuth('ocqs'); };
+      window.ocqpAuthenticateGitHub=function(){ ocLabRunOwnGitOpsAuth('ocqp'); };
+
+      function ocLabRunOwnGitOpsCreate(prefix){
+        var nameInput=document.getElementById(prefix+'-owngitops-name');
+        var repoName=(nameInput&&nameInput.value||'').trim().toLowerCase()
+          .replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'');
+        var status=document.getElementById(prefix+'-owngitops-status');
+        if(!repoName){
+          if(status){status.textContent='Enter a repo name first.';status.style.color='#dc2626';}
+          return;
+        }
+        var sshKeyInput=document.getElementById(prefix+'-sshkey');
+        var sshKey=(sshKeyInput&&sshKeyInput.value||'').trim()||window.ocOpenCenterSSHKey(prefix);
+        // gh repo create/deploy-key add both fail loudly if run twice, which is
+        // exactly what happens if a learner re-runs this after already
+        // creating it once - fall through instead of stopping the sequence.
+        var cmd=[
+          'gh repo create '+repoName+' --private --description "OpenCenter GitOps repo" || echo "[INFO] repo may already exist, continuing"',
+          'GH_OWNER=$(gh api user --jq .login)',
+          'gh repo deploy-key add '+sshKey+'.pub --repo "$GH_OWNER/'+repoName+'" --title "'+repoName+'-deploy-key" --allow-write || echo "[INFO] deploy key may already be registered"',
+          'echo REPO_URL=ssh://git@github.com/$GH_OWNER/'+repoName+'.git'
+        ].join('\n');
+        var cmdEl=document.getElementById(prefix+'-cmd-owngitops-create');
+        if(cmdEl) cmdEl.textContent=cmd;
+        var out=document.getElementById(prefix+'-out-owngitops-create');
+        var btn=document.getElementById(prefix+'-run-owngitops-create');
+        if(!out) return;
+        out.textContent='$ '+cmd.split('\n')[0]+'...\n';
+        if(btn){btn.disabled=true;btn.textContent='Working...';}
+        if(status){status.textContent='';}
+        var buffer='';
+        var es=new EventSource('/api/stream/run-cmd?cmd='+encodeURIComponent(cmd));
+        es.onmessage=function(e){
+          buffer+=e.data+'\n';
+          out.textContent+=e.data+'\n';
+          out.scrollTop=out.scrollHeight;
+          if(e.data.indexOf('[EXIT')===0||e.data.indexOf('[ERROR]')===0){
+            es.close();
+            if(btn){btn.disabled=false;btn.textContent='▶ Create repo + register key';}
+            var ok=e.data==='[EXIT 0]';
+            var match=buffer.match(/REPO_URL=(\S+)/);
+            if(ok && match){
+              var url=match[1];
+              var repoInput=document.getElementById(prefix+'-gitrepo');
+              if(repoInput){ repoInput.value=url; repoInput.dispatchEvent(new Event('input',{bubbles:true})); }
+              if(status){status.textContent='✓ Created — filled into GitOps Repository URL below: '+url;status.style.color='#15803d';}
+            } else if(status){
+              status.textContent = ok
+                ? 'Finished, but could not read the new URL from the output above — copy it manually into the field below.'
+                : 'Something failed — check the output above (did Step A finish authenticating first?).';
+              status.style.color = ok ? '#b45309' : '#dc2626';
+            }
+          }
+        };
+        es.onerror=function(){ es.close(); if(btn){btn.disabled=false;btn.textContent='▶ Create repo + register key';} };
+      }
+      window.ocqsCreateOwnGitOpsRepo=function(){ ocLabRunOwnGitOpsCreate('ocqs'); };
+      window.ocqpCreateOwnGitOpsRepo=function(){ ocLabRunOwnGitOpsCreate('ocqp'); };
+
+      window.ocLabCommandId = function(command){
+        var match = '';
+        document.querySelectorAll('.ocqs-cmd[id]').forEach(function(element){
+          if (!match && (element.textContent || '').trim() === String(command || '').trim()) match = element.id;
+        });
+        return match || 'ocqs-lab-command';
+      };
+
+      window.EventSource = function(url, options){
+        if (String(url || '').indexOf('/api/stream/run-cmd?') !== 0){
+          return new NativeEventSource(url, options);
+        }
+        var stream = { onmessage:null, onerror:null, readyState:0 };
+        var controller = new AbortController();
+        stream.close = function(){ stream.readyState=2; controller.abort(); };
+        var params = new URLSearchParams(String(url).split('?')[1] || '');
+        var command = params.get('cmd') || '';
+        lab.ready.then(function(data){
+          return nativeFetch('/api/stream/run-cmd', {
+            method:'POST',
+            credentials:'same-origin',
+            signal:controller.signal,
+            headers:{
+              'Accept':'text/event-stream',
+              'Content-Type':'application/json',
+              'X-OpenCenter-Lab-CSRF':data.csrf
+            },
+            body:JSON.stringify({command_id:window.ocLabCommandId(command),cmd:command})
+          });
+        }).then(async function(response){
+          if (!response.ok){
+            var problem = await response.json().catch(function(){ return {}; });
+            throw new Error(problem.error || ('Lab operation failed ('+response.status+')'));
+          }
+          stream.readyState=1;
+          var reader=response.body.getReader(), decoder=new TextDecoder(), buffer='';
+          while(stream.readyState!==2){
+            var part=await reader.read();
+            if(part.done) break;
+            buffer += decoder.decode(part.value,{stream:true});
+            var blocks=buffer.split(/\n\n/); buffer=blocks.pop() || '';
+            blocks.forEach(function(block){
+              var data=block.split(/\n/).filter(function(line){return line.indexOf('data: ')===0;})
+                .map(function(line){return line.slice(6);}).join('\n');
+              if(data && typeof stream.onmessage==='function') stream.onmessage({data:data});
+            });
+          }
+          stream.readyState=2;
+        }).catch(function(error){
+          if(error && error.name==='AbortError') return;
+          stream.readyState=2;
+          if(typeof stream.onmessage==='function') stream.onmessage({data:'[ERROR] '+error.message});
+          if(typeof stream.onerror==='function') stream.onerror(error);
+        });
+        return stream;
+      };
+      window.EventSource.CONNECTING=0;
+      window.EventSource.OPEN=1;
+      window.EventSource.CLOSED=2;
+
+      window.ocResetTrainingLab = function(button){
+        if(!confirm('Reset only your OpenCenter lab? Your lab blueprints, logs and GitOps files will be deleted.')) return;
+        var old=button ? button.textContent : '';
+        if(button){button.disabled=true;button.textContent='Resetting...';}
+        window.fetch('/api/opencenter/lab-session',{method:'DELETE'}).then(function(response){return response.json();})
+          .then(function(result){
+            if(!result.ok) throw new Error(result.error || 'reset failed');
+            sessionStorage.removeItem('ocqs_state');
+            sessionStorage.removeItem('ocqp_state');
+            location.reload();
+          }).catch(function(error){
+            alert(error.message);
+            if(button){button.disabled=false;button.textContent=old;}
+          });
+      };
+      /* Expand one of the collapsed lab bands and bring it into view.
+         Every band renders collapsed, so a deep link that only reveals the
+         OpenCenter pane still leaves the learner staring at a closed
+         accordion they have to find and click. which: 'ocqs' (Quick Start),
+         'ocqp' (Advanced Training Lab) or 'ocqc' (Certification Lab). */
+      window.ocOpenLabBand = function(which,scroll){
+        var body=document.getElementById(which+'-inline-body');
+        var arrow=document.getElementById(which+'-inline-arrow');
+        if(!body) return false;
+        body.style.display='block';
+        if(arrow) arrow.textContent='▼';
+        if(scroll!==false){
+          var wrap=document.getElementById(which+'-outer-wrap')||body;
+          try{ wrap.scrollIntoView({behavior:'smooth',block:'start'}); }
+          catch(e){ wrap.scrollIntoView(); }
+        }
+        return true;
+      };
+      window.ocqsOpenQuickStart=function(){ return window.ocOpenLabBand('ocqs'); };
+
+      /* ?lab=quickstart | ?lab=advanced | ?lab=certification opens that band on
+         arrival. The pane is revealed by the ?only= router, which may run after
+         DOMContentLoaded, so retry briefly rather than fire once and miss. */
+      (function autoOpenLabBand(attempt){
+        var which={quickstart:'ocqs',advanced:'ocqp',certification:'ocqc'}[
+          (new URLSearchParams(window.location.search).get('lab')||'').toLowerCase()];
+        if(!which) return;
+        var body=document.getElementById(which+'-inline-body');
+        if(body && body.offsetParent!==null){ window.ocOpenLabBand(which); return; }
+        if(attempt<10) setTimeout(function(){ autoOpenLabBand(attempt+1); },150);
+        else if(body) window.ocOpenLabBand(which);   // pane hidden; still expand it
+      })(0);
+
+      window.ocManualTrainingLogin = function(role,button){
+        var prefix=role==='Instructor' ? 'instructor' : 'student';
+        var input=document.getElementById('ocqs-'+prefix+'-name');
+        var status=document.getElementById('ocqs-manual-login-status');
+        var name=input ? input.value.trim() : '';
+        if(button){button.disabled=true;button.textContent='Creating session...';}
+        // Opened synchronously inside the click gesture: a window.open() deferred
+        // into the fetch .then() is treated as an unsolicited popup and blocked.
+        // The URL is filled in once the session cookie exists.
+        var labWindow=window.open('','_blank');
+        if(labWindow) labWindow.document.write('<title>Opening OpenCenter Quick Start...</title><p style="font:600 15px system-ui;padding:24px;color:#334155;">Creating your '+role+' sandbox...</p>');
+        nativeFetch('/api/opencenter/training-login',{
+          method:'POST',
+          credentials:'same-origin',
+          headers:{'Accept':'application/json','Content-Type':'application/json'},
+          body:JSON.stringify({name:name,role:role})
+        }).then(function(response){
+          return response.json().then(function(data){return {ok:response.ok,data:data};});
+        }).then(function(result){
+          if(!result.ok) throw new Error(result.data.error||'could not create training session');
+          // lab=quickstart lands the learner inside the expanded Quick Start
+          // guide, not on the overview with the band still closed.
+          var url='/?only=s2opencenter&lab=quickstart';
+          if(labWindow && !labWindow.closed){
+            if(status){status.textContent=result.data.role+' session created for '+result.data.learner+'. Opened in a new window.';status.style.color='#15803d';}
+            labWindow.location=url;
+            labWindow.focus();
+            // This tab no longer reloads, so pull the new identity and token.
+            lab.refresh().then(function(){ if(typeof window.ocqsRefreshCohort==='function') window.ocqsRefreshCohort(null); })
+                         .catch(function(){});
+            if(button){button.disabled=false;button.textContent='Start '+role+' session';}
+          } else {
+            // Popup blocked or closed - fall back to navigating this tab.
+            if(status){status.textContent=result.data.role+' session created for '+result.data.learner+'. Opening...';status.style.color='#15803d';}
+            location.href=url;
+          }
+        }).catch(function(error){
+          if(labWindow && !labWindow.closed) labWindow.close();
+          if(status){status.textContent=error.message;status.style.color='#dc2626';}
+          if(button){button.disabled=false;button.textContent='Start '+role+' session';}
+        });
+      };
+      document.addEventListener('DOMContentLoaded',function(){
+        [['ocqs-stepnav','ocqs'],['ocqp-stepnav','ocqp']].forEach(function(pair){
+          var nav=document.getElementById(pair[0]);
+          if(!nav || nav.querySelector('[data-step="A"]')) return;
+          var link=document.createElement('a');
+          link.href='#'+pair[1]+'-step-A';
+          link.className='ocqs-navlink';
+          link.dataset.step='A';
+          link.innerHTML='<span class="ocqs-navdot" id="'+pair[1]+'-navdot-A"></span><span class="ocqs-navlabel">A. SSO Login &amp; Lab Identity</span>';
+          link.onclick=function(event){
+            var fn=window[pair[1]+'NavJump'];
+            if(typeof fn==='function') fn(event,pair[1]+'-step-A');
+          };
+          var heading=nav.querySelector('.ocqs-stepnav-hd');
+          if(heading) heading.insertAdjacentElement('afterend',link);
+        });
+        var quickNav=document.getElementById('ocqs-stepnav');
+        if(quickNav && !quickNav.querySelector('[data-step="review"]')){
+          var reviewLink=document.createElement('a');
+          reviewLink.href='#ocqs-step-review';
+          reviewLink.className='ocqs-navlink';
+          reviewLink.dataset.step='review';
+          reviewLink.innerHTML='<span class="ocqs-navdot" id="ocqs-navdot-review"></span><span class="ocqs-navlabel">Final. Cohort Review</span>';
+          reviewLink.onclick=function(event){
+            if(typeof window.ocqsNavJump==='function') window.ocqsNavJump(event,'ocqs-step-review');
+          };
+          quickNav.appendChild(reviewLink);
+        }
+        renderLabIdentity(lab.data);
+        if(lab.error){
+          var fallback=document.getElementById('ocqs-manual-login');
+          var status=document.getElementById('ocqs-learner-status');
+          if(fallback) fallback.style.display='block';
+          if(status){status.textContent=lab.error.message;status.style.color='#dc2626';}
+        }
+      });
+    })();
+    </script>
