@@ -45,26 +45,63 @@ running_pid() {
   printf '%s' "$pid"
 }
 
+# Every app.py belonging to THIS checkout, whether this script started it or
+# not. A pidfile only knows about daemons we launched; a `python3 app.py` run
+# by hand in another terminal, or a daemon orphaned by a killed wrapper, still
+# holds the port and still serves stale code.
+#
+# Scoped deliberately: a process qualifies only if its working directory is
+# this repository, or its command line names this repository's app.py. That is
+# what keeps it from reaping the unrelated app.py of a sibling project.
+app_pids() {
+  local pid cwd
+  for pid in $(pgrep -f 'app\.py' 2>/dev/null || true); do
+    [[ "$pid" == "$$" ]] && continue
+    cwd="$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)"
+    if [[ "$cwd" == "$SCRIPT_DIR" ]]; then
+      printf '%s\n' "$pid"
+      continue
+    fi
+    if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qF "$SCRIPT_DIR/app.py"; then
+      printf '%s\n' "$pid"
+    fi
+  done
+}
+
+# Clear the way: TERM everything for this checkout, escalate only for what
+# ignores it, then confirm the port is actually free before we claim it.
+kill_all_instances() {
+  local pids pid
+  pids="$(app_pids | sort -u)"
+  if [[ -z "$pids" ]]; then
+    rm -f "$PIDFILE"
+    return 0
+  fi
+  say "stopping $(printf '%s\n' "$pids" | wc -l | tr -d ' ') existing instance(s): $(echo $pids)"
+  for pid in $pids; do kill "$pid" 2>/dev/null || true; done
+  # Lab commands are children of the app; give them a moment to be reaped so a
+  # learner's kubectl is not orphaned.
+  for _ in $(seq 1 20); do
+    pids="$(app_pids | sort -u)"
+    [[ -z "$pids" ]] && break
+    sleep 0.5
+  done
+  pids="$(app_pids | sort -u)"
+  if [[ -n "$pids" ]]; then
+    warn "these ignored SIGTERM; sending SIGKILL: $(echo $pids)"
+    for pid in $pids; do kill -9 "$pid" 2>/dev/null || true; done
+    sleep 1
+  fi
+  rm -f "$PIDFILE"
+}
+
 cmd_stop() {
-  local pid
-  if ! pid="$(running_pid)"; then
+  if [[ -z "$(app_pids)" ]]; then
     rm -f "$PIDFILE"
     say "not running"
     return 0
   fi
-  say "stopping pid $pid"
-  kill "$pid" 2>/dev/null || true
-  # Lab commands are children of the app; give them a moment to be reaped
-  # before escalating, so a learner's kubectl is not orphaned.
-  for _ in $(seq 1 20); do
-    kill -0 "$pid" 2>/dev/null || break
-    sleep 0.5
-  done
-  if kill -0 "$pid" 2>/dev/null; then
-    warn "did not exit on SIGTERM; sending SIGKILL"
-    kill -9 "$pid" 2>/dev/null || true
-  fi
-  rm -f "$PIDFILE"
+  kill_all_instances
   say "stopped"
 }
 
@@ -151,18 +188,14 @@ preflight() {
     fi
   fi
 
-  # Already up is a normal thing to walk into, not a failure to debug — say
-  # what is running and what the three ways forward are.
-  if pid="$(running_pid)"; then
-    say "already running detached (pid $pid) on http://$AITRAIN_HOST:$AITRAIN_PORT"
-    say "  ./start.sh --status    where it is and which log it writes"
-    say "  ./start.sh --restart   stop it and start a fresh daemon"
-    say "  ./start.sh --stop      stop it, then ./start.sh to run in this shell"
-    exit 1
-  fi
+  # Starting means starting. Anything already serving this checkout is stale
+  # by definition - it is running the code from before your last edit - so it
+  # is cleared rather than reported as an obstacle. Use --stop if you want the
+  # port free without starting anything.
+  kill_all_instances
 
-  # A stale process from an earlier run holding the port produces a confusing
-  # traceback; name the problem instead.
+  # If the port is still busy after that, it belongs to something outside this
+  # checkout. Name it rather than letting Flask raise a bind traceback.
   if "$PY" - "$AITRAIN_HOST" "$AITRAIN_PORT" <<'EOF'
 import socket, sys
 host, port = sys.argv[1], int(sys.argv[2])
@@ -171,7 +204,9 @@ s.settimeout(0.5)
 sys.exit(0 if s.connect_ex((host, port)) == 0 else 1)
 EOF
   then
-    die "port $AITRAIN_PORT on $AITRAIN_HOST is already in use"
+    die "port $AITRAIN_PORT on $AITRAIN_HOST is held by a process outside this checkout.
+       Find it with:  ss -ltnp | grep :$AITRAIN_PORT
+       Or run this app elsewhere:  AITRAIN_PORT=5004 ./start.sh"
   fi
 }
 
@@ -184,10 +219,14 @@ AItrain — OpenCenter Training Lab launcher.
 
   ./start.sh              run in the foreground (Ctrl-C to stop)
   ./start.sh --daemon     run detached, write a pidfile and a log
-  ./start.sh --restart    stop whatever is running, start a fresh daemon
-  ./start.sh --stop       stop the detached instance
+  ./start.sh --restart    same as --daemon
+  ./start.sh --stop       stop everything, start nothing
   ./start.sh --status     report whether it is running and on which port
   ./start.sh --test       run the test suite in the same venv and exit
+
+Starting always clears first: any app.py belonging to this checkout is
+stopped, whether this script started it or not, so you never serve code from
+before your last edit. Processes elsewhere on the machine are left alone.
 
 Serves http://\$AITRAIN_HOST:\$AITRAIN_PORT (default 127.0.0.1:5003).
 State — session secret, pidfile, log, learner workspaces — lives in
@@ -200,7 +239,7 @@ MODE="foreground"
 case "${1:-}" in
   --stop)      setup_state_dir; cmd_stop; exit 0 ;;
   --status)    setup_state_dir; cmd_status; exit $? ;;
-  --restart|-r) setup_state_dir; cmd_stop; MODE="daemon" ;;
+  --restart|-r) MODE="daemon" ;;
   --daemon|-d) MODE="daemon" ;;
   --test)      MODE="test" ;;
   --help|-h)   usage; exit 0 ;;

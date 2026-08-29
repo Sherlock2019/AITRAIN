@@ -397,7 +397,7 @@
         // their command blocks would not be found by a selector that only knows
         // .ocqs-cmd - and every Run button in those bands would post the
         // fallback id instead of its own.
-        document.querySelectorAll('.ocqs-cmd[id], .ocdd-cmd[id], .ocda-cmd[id]').forEach(function(element){
+        document.querySelectorAll('.ocqs-cmd[id], .ocdd-cmd[id], .ocda-cmd[id], .ocpl-cmd[id]').forEach(function(element){
           if (!match && (element.textContent || '').trim() === String(command || '').trim()) match = element.id;
         });
         return match || 'ocqs-lab-command';

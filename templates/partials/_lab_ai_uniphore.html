@@ -34,7 +34,16 @@
 
     <div class="lab">
 
-      <div class="lab-note nx" style="margin-top:0;">
+      <div class="lab-note nw" style="margin-top:0;">
+        <b class="h">⚠️ Default environment: Kind · GPU acceleration disabled</b>
+        This lab targets a local Kind cluster on Docker. The platform work below — pools, services,
+        manifests, secrets, policy — is real and verifiable. <b>None of it is GPU-accelerated.</b> Kind
+        nodes are containers on this host, so a GPU pool is a declaration in configuration rather than a
+        running accelerator, and model serving falls back to CPU, unless this host has an NVIDIA GPU with
+        the container toolkit wired into Kind's runtime. Move to OpenStack&nbsp;/&nbsp;FLEX for real GPUs.
+      </div>
+
+      <div class="lab-note nx">
         <b class="h">Mockup — read before using</b>
         The OpenCenter, Kubernetes and FLEX mechanics below are real and runnable. Every <b>Uniphore-specific</b>
         name, endpoint, connector, image and licence term is a placeholder written as

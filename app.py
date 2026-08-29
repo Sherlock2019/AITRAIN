@@ -441,7 +441,7 @@ def _opencenter_lab_command_policy(command_id: str, command: str) -> Tuple[bool,
     command_id = str(command_id or "").strip()
     command = str(command or "").strip()
     if not re.fullmatch(
-        r"(?:ocqs|ocqp|ocdd|ocda|clf)-(?:cmd-[A-Za-z0-9_-]+|lab-[A-Za-z0-9_-]+)",
+        r"(?:ocqs|ocqp|ocdd|ocda|ocpl|clf)-(?:cmd-[A-Za-z0-9_-]+|lab-[A-Za-z0-9_-]+)",
         command_id,
     ):
         return False, "unknown OpenCenter lab operation"

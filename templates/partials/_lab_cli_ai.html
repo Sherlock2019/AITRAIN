@@ -50,7 +50,14 @@
 
       <div class="lab-card">
         <div class="lab-h">Read this before mission 1</div>
-        <div class="lab-note nx" style="margin-top:0;"><b class="h">There is no <code>opencenter ai</code> command</b>
+        <div class="lab-note nw" style="margin-top:0;"><b class="h">&#9888;&#65039; Default environment: Kind &middot; GPU acceleration disabled</b>
+          This lab targets a local Kind cluster on Docker. Everything you do here &mdash; declaring the
+          pool, enabling services, generating manifests, encrypting credentials, applying policy &mdash;
+          is real and verifiable. <b>None of it is GPU-accelerated.</b> Kind nodes are containers on this
+          host, so a GPU pool you declare is a declaration in configuration, not a running accelerator,
+          unless this host has an NVIDIA GPU with the container toolkit wired into Kind's runtime.
+          Model serving falls back to CPU. Move the lab to OpenStack&nbsp;/&nbsp;FLEX for real GPUs.</div>
+        <div class="lab-note nx"><b class="h">There is no <code>opencenter ai</code> command</b>
           The CLI has no AI-specific verb. No <code>gpu</code>, no <code>model</code>, no
           <code>serve</code>. If you go looking for one you will not find it, and that is not a gap in
           your knowledge &mdash; it is the design. Read the table below, then check it yourself in

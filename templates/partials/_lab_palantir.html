@@ -1,0 +1,436 @@
+  <!-- ══════════════════════════════════════════════════════════════════════
+       ocpl- — OpenStack Palantir Foundry Training. MOCKUP.
+
+       A subsection of AI Training, alongside the Uniphore band. Everything
+       Palantir-specific here is a <palantir-*> placeholder: this repository has
+       no Palantir entitlement, no Foundry tenant and no partnership terms to
+       quote from. The OpenCenter, Kubernetes and Kind mechanics around them are
+       real and runnable.
+
+       The "existing training" panel is the one live piece: paste the URL of
+       your organisation's own Palantir course and it becomes an Open button.
+       ocplSetUrl() rejects anything that is not http/https - a javascript: URL
+       in an href written from user input is a scripting hole, and a training
+       page that takes a URL from one person and shows it to a cohort is
+       exactly where that gets exploited.
+  ═══════════════════════════════════════════════════════════════════════ -->
+  <div id="ocpl-outer-wrap" data-lab-band
+       style="--lab-accent:#0f766e;--lab-accent-dark:#115e59;--lab-accent-soft:#f0fdfa;
+              margin-bottom:18px;border:2px solid #0f766e;border-radius:12px;overflow:hidden;
+              box-shadow:0 2px 8px rgba(15,118,110,.16);">
+    <div id="ocpl-inline-toggle" onclick="(function(){var b=document.getElementById('ocpl-inline-body');var a=document.getElementById('ocpl-inline-arrow');var open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▶':'▼';})()" style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#115e59,#0f766e,#2dd4bf);cursor:pointer;user-select:none;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:20px;">&#128302;</span>
+        <div>
+          <div style="font-size:15px;font-weight:800;color:#fff;">OpenStack Palantir Training</div>
+          <div style="font-size:12px;color:#ccfbf1;margin-top:2px;">Foundry on the OpenCenter platform &mdash; ontology, pipelines, governed data products</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:10px;font-weight:800;letter-spacing:1px;background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:999px;">MOCKUP</span>
+        <span id="ocpl-inline-arrow" style="color:#fff;font-size:16px;font-weight:900;">▶</span>
+      </div>
+    </div>
+    <div id="ocpl-inline-body" style="display:none;background:#f0f4f8;padding:0;">
+
+    <div class="lab">
+
+      <div class="lab-note nx" style="margin-top:0;"><b class="h">Mockup &mdash; read before using</b>
+        The OpenCenter, Kubernetes and Kind mechanics below are real and runnable. Every
+        <b>Palantir-specific</b> name, endpoint, connector, image and licence term is a placeholder
+        written as <code>&lt;palantir-*&gt;</code>. Confirm each one against Palantir's own documentation
+        and your organisation's entitlement before this becomes delivered training. Nothing here should
+        be quoted to a customer as a Palantir capability.</div>
+
+      <!-- ── The one live piece ─────────────────────────────────────────── -->
+      <div class="lab-card">
+        <div class="lab-h">Your organisation's existing Palantir training</div>
+        <p class="lab-sub">If your team already has a Palantir or Foundry course &mdash; internal LMS,
+          Palantir Learn, a partner portal &mdash; link it here. This band covers how Foundry sits on
+          the OpenCenter platform; it does not replace Palantir's own product training.</p>
+
+        <label class="ocpl-lbl">Training URL</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input class="ocpl-in" id="ocpl-url" type="url" inputmode="url"
+                 placeholder="https://learn.palantir.com/... or your internal LMS"
+                 style="flex:1;min-width:260px;"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();ocplSetUrl();}">
+          <button class="lab-run-btn" onclick="ocplSetUrl()">&#128279; Save link</button>
+          <a id="ocpl-open" class="lab-run-btn" style="display:none;background:#115e59;text-decoration:none;"
+             target="_blank" rel="noopener noreferrer external">&#8599; Open training</a>
+          <button class="lab-run-btn" id="ocpl-clear" style="display:none;background:#64748b;" onclick="ocplClearUrl()">Clear</button>
+        </div>
+        <div id="ocpl-url-status" style="font-size:12px;margin-top:7px;color:#64748b;"></div>
+
+        <div class="lab-note nr"><b class="h">Saved in this browser only</b>
+          The link is kept in <code>localStorage</code> for you, not published to your cohort. It is
+          not sent to the server. Paste it again on another machine.</div>
+        <div class="lab-note nw"><b class="h">http and https only</b>
+          Other URL schemes are refused. A link built from typed input is a scripting hole if the
+          scheme is not checked, and a training page that shows one person's URL to a room is where
+          that gets exploited.</div>
+      </div>
+
+      <!-- ── Hero ───────────────────────────────────────────────────────── -->
+      <div class="lab-hero">
+        <div class="lab-kick">AI Training &middot; subsection &middot; mockup</div>
+        <h3>&#128302; Foundry as a governed data product platform</h3>
+        <div class="lab-tag">An ontology, the pipelines that feed it, and the governance that decides who may ask what.</div>
+        <div class="lab-flow">
+          Palantir Foundry is a data-integration and ontology platform: it models your business as
+          objects and links, builds pipelines that keep those objects current, and enforces who can see
+          which slice. This band covers <b style="color:#fff;">how that layer sits on the OpenCenter
+          platform you built</b> &mdash; storage, networking, identity, the Kafka feeds it consumes and
+          the policy that governs it &mdash; not how to use Foundry's own UI.
+        </div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">What this band is, and what it is not</div>
+        <table class="lab-tbl">
+          <thead><tr><th style="width:250px">Covered here</th><th>Not covered &mdash; use Palantir's own training</th></tr></thead>
+          <tbody>
+            <tr><td>Where Foundry runs on OpenCenter: namespaces, storage classes, ingress, identity</td><td>Foundry Workshop, Contour, Quiver and the rest of the product UI</td></tr>
+            <tr><td>The Kafka topics that feed it, from the Kafka lab</td><td>Pipeline Builder authoring and transform semantics</td></tr>
+            <tr><td>Secrets, SOPS and connector credentials as OpenCenter concerns</td><td>Palantir's own permissioning model in depth</td></tr>
+            <tr><td>Policy, PII and egress control at admission</td><td>Ontology modelling as a discipline</td></tr>
+            <tr><td>Cost and capacity for the workloads it creates</td><td>Anything requiring a Foundry entitlement to demonstrate</td></tr>
+          </tbody>
+        </table>
+        <div class="lab-note nr"><b class="h">Why the split matters</b>
+          Palantir train people on Foundry far better than this lab could. What nobody else trains is
+          the platform underneath it &mdash; and that is where deployments actually stall.</div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Runs on Kind, with one honest limit</div>
+        <div class="lab-grid">
+          <ul class="t" style="margin:0;">
+            <li>Namespaces, storage classes, network policy and ingress &mdash; all real on Kind</li>
+            <li>Kafka feeds from the Kafka lab &mdash; real on Kind</li>
+            <li>SOPS-encrypted connector credentials &mdash; real on Kind</li>
+          </ul>
+          <ul class="t" style="margin:0;">
+            <li>Kyverno policy and admission control &mdash; real on Kind</li>
+            <li>Foundry itself &mdash; <b>not installed</b>. No entitlement, no images, no tenant.</li>
+            <li>Every Foundry interaction below is a <code>&lt;palantir-*&gt;</code> placeholder against a stub.</li>
+          </ul>
+        </div>
+        <div class="lab-note nx"><b class="h">This band does not deploy Foundry</b>
+          It builds and governs the platform Foundry would sit on, and stubs the product itself. Anyone
+          promising a working Foundry from this lab is promising something it does not do.</div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Duration and prerequisites</div>
+        <div class="lab-grid">
+          <ul class="t" style="margin:0;">
+            <li><b>Missions 1&ndash;2</b> &mdash; landing zone, identity &middot; 50 min</li>
+            <li><b>Missions 3&ndash;4</b> &mdash; data feeds, connector secrets &middot; 55 min</li>
+            <li><b>Mission 5</b> &mdash; governance and teardown &middot; 30 min</li>
+            <li><b>Total</b> &middot; 2&ndash;2.5 hours</li>
+          </ul>
+          <ul class="t" style="margin:0;">
+            <li>Quick Starter and Advanced finished</li>
+            <li>Kafka lab finished &mdash; mission 3 consumes its topics</li>
+            <li>Docker, for the Kind cluster</li>
+            <li>No Palantir entitlement needed &mdash; and none is simulated</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="lab-lvl"><span class="n">Part 1 &middot; The landing zone</span>
+        <span>Missions 1&ndash;2</span><span class="b">&#127959;&#65039; Where a data platform is allowed to live</span></div>
+
+      <details class="lab-m" open><summary><span class="lab-num">1</span><span class="lab-t">Build the landing zone</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span><span class="lab-pill tool">kubectl</span></span>
+        <span class="lab-s">A namespace, a storage class and a network boundary — before anything is installed into it.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            A data platform that lands in the default namespace with cluster-wide RBAC is a platform
+            nobody can put customer data in. The boundary comes first, and it is the part this lab can
+            teach completely.</div>
+
+          <div class="lab-step">Task 1.1 &mdash; A cluster for the data platform</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-init">cd $HOME/openCenter-cli
+bin/opencenter cluster init palantir-lab --org testbench --type kind --no-keygen --no-sops-keygen 2&gt;/dev/null || echo "[INFO] already exists"
+bin/opencenter cluster use testbench/palantir-lab
+bin/opencenter cluster active</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-init','ocpl-out-init',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-init">$ waiting...</div>
+
+          <div class="lab-step">Task 1.2 &mdash; Storage and observability the platform will need</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-svc">cd $HOME/openCenter-cli
+bin/opencenter cluster service options 2&gt;&amp;1 | head -30
+bin/opencenter cluster set testbench/palantir-lab opencenter.services.kube-prometheus-stack.enabled=true
+bin/opencenter cluster validate testbench/palantir-lab</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-svc','ocpl-out-svc',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-svc">$ waiting...</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A Kind cluster definition exists and validates.</li>
+            <li>You can name the storage class a data platform would claim from.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">2</span><span class="lab-t">Identity and who may ask what</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Foundry's permissions are Foundry's. The identity it federates against is yours.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            An ontology is only as governed as the directory behind it. Groups, not individuals, and an
+            identity provider that already knows who left the company.</div>
+
+          <div class="lab-step">Task 2.1 &mdash; The identity service on the platform</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-idp">cd $HOME/openCenter-cli
+bin/opencenter cluster service options 2&gt;&amp;1 | grep -iE 'keycloak|oidc|identity' || echo "(no identity service in this build)"
+bin/opencenter settings explain cluster-defaults 2&gt;&amp;1 | head -20</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-idp','ocpl-out-idp',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-idp">$ waiting...</div>
+
+          <div class="lab-step">Task 2.2 &mdash; The federation contract (placeholder)</div>
+<pre class="lab-pre y">oidc:
+  issuer:        &lt;palantir-oidc-issuer&gt;
+  client_id:     &lt;palantir-client-id&gt;
+  client_secret: &lt;palantir-client-secret&gt;   # SOPS-encrypted, never in Git
+  group_claim:   &lt;palantir-group-claim&gt;
+  required_group: &lt;palantir-analyst-group&gt;</pre>
+          <div class="lab-note nw"><b class="h">Every value here is a placeholder</b>
+            Confirm the claim names and the group model against Palantir's documentation for your
+            tenant. They differ by deployment and by version.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You can say which service federates identity, and where its secret lives.</li>
+            <li>You have written down which placeholders your tenant would replace.</li></ul></div>
+        </div>
+      </details>
+
+      <div class="lab-lvl"><span class="n">Part 2 &middot; Feeding the ontology</span>
+        <span>Missions 3&ndash;4</span><span class="b">&#128260; Where the objects come from</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">3</span><span class="lab-t">Connect the Kafka feeds</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">kubectl</span><span class="lab-pill tool">kafka</span></span>
+        <span class="lab-s">The topics you built in the Kafka lab are the ontology's input.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            An ontology fed by nightly batch is an ontology that is wrong all day. This is the join
+            between the Kafka lab and the data platform, and it is real on Kind.</div>
+
+          <div class="lab-step">Task 3.1 &mdash; What topics exist to feed it</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-topics">kubectl get kafkatopics -A 2&gt;/dev/null || echo "[INFO] no Kafka cluster here — finish the Kafka lab first"
+kubectl get pods -n kafka 2&gt;/dev/null | head -15</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-topics','ocpl-out-topics',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-topics">$ waiting...</div>
+
+          <div class="lab-step">Task 3.2 &mdash; The connector contract (placeholder)</div>
+<pre class="lab-pre y">source:
+  kind: kafka
+  bootstrap: my-cluster-kafka-bootstrap.kafka.svc:9092
+  topics:     [ orders, shipments ]        # real — from the Kafka lab
+  consumer_group: &lt;palantir-consumer-group&gt;
+sink:
+  dataset:  &lt;palantir-dataset-rid&gt;
+  ontology: &lt;palantir-ontology-rid&gt;
+  object_type: &lt;palantir-object-type&gt;</pre>
+          <div class="lab-note nr"><b class="h">Read the halves differently</b>
+            The <code>source</code> block is real and you built it. The <code>sink</code> block is
+            entirely placeholder &mdash; RIDs are tenant-specific identifiers this lab cannot invent.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You can name the real topics that would feed the ontology.</li>
+            <li>You can state which half of the connector this lab can verify and which it cannot.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">4</span><span class="lab-t">Connector credentials as platform secrets</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">secrets</span></span>
+        <span class="lab-s">A Foundry connector token is a secret like any other. Treat it like one.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            Connector tokens reach every source system the platform ingests from. They are the highest
+            blast-radius credential on the cluster and the one most often pasted into a values file.</div>
+
+          <div class="lab-step">Task 4.1 &mdash; The encryption key, before the secret</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-keys">cd $HOME/openCenter-cli
+bin/opencenter secrets keys check 2&gt;&amp;1 | head -15
+bin/opencenter secrets status 2&gt;&amp;1 | head -15
+bin/opencenter secrets list 2&gt;&amp;1 | head -15</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-keys','ocpl-out-keys',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-keys">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">Never on a command line</b>
+            Shell history, process lists and this lab's own terminal log capture arguments. Use the
+            file or stdin form. You met this in the CLI for AI band; it matters more here.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A SOPS key exists and the encrypted form is the only form in Git.</li>
+            <li>No placeholder credential appears anywhere in a generated manifest.</li></ul></div>
+        </div>
+      </details>
+
+      <div class="lab-lvl"><span class="n">Part 3 &middot; Govern it and close it down</span>
+        <span>Mission 5</span><span class="b">&#128737;&#65039; The part that makes it deliverable</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">5</span><span class="lab-t">Policy, egress and teardown</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">opencenter</span><span class="lab-pill tool">kubectl</span></span>
+        <span class="lab-s">Prove the boundary holds, then remove everything you made.</span></summary>
+        <div class="lab-body">
+          <div class="lab-step">Task 5.1 &mdash; Admission control on the data namespace</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-policy">cd $HOME/openCenter-cli
+bin/opencenter cluster service options 2&gt;&amp;1 | grep -iE 'kyverno|policy' || echo "(no policy service in this build — that is a finding)"
+kubectl get networkpolicies -A 2&gt;/dev/null | head -15</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-policy','ocpl-out-policy',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-policy">$ waiting...</div>
+
+          <div class="lab-step">Task 5.2 &mdash; Remove what you made</div>
+<pre class="ocpl-cmd lab-pre" id="ocpl-cmd-down">cd $HOME/openCenter-cli
+echo "=== before ==="; bin/opencenter cluster list
+bin/opencenter cluster destroy testbench/palantir-lab --yes 2&gt;/dev/null || echo "[INFO] destroy needs confirmation or was never deployed"
+echo "=== after ==="; bin/opencenter cluster list</pre>
+          <button class="lab-run-btn" onclick="ocplRun('ocpl-cmd-down','ocpl-out-down',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocpl-out-down">$ waiting...</div>
+
+          <div class="lab-step">Graduation questions</div>
+          <div class="lab-note nr"><b class="h">Answer with evidence, not opinion</b>
+            <ul><li>Which parts of this band did you actually verify, and which were placeholders? Be precise &mdash; that distinction is the whole point of a mockup.</li>
+            <li>A connector token reaches every source system. Where does it live, who can read it, and how would you rotate it?</li>
+            <li>What would you need from Palantir before this band could become delivered training?</li></ul></div>
+
+          <div class="lab-note nc"><b class="h">Lab complete when</b>
+            <ul><li>The landing zone was built, governed and removed.</li>
+            <li>You can list every <code>&lt;palantir-*&gt;</code> placeholder your tenant would fill.</li>
+            <li>You have not told anyone this lab deployed Foundry.</li></ul></div>
+        </div>
+      </details>
+
+    </div>
+    </div>
+  </div>
+
+  <style>
+    #ocpl-outer-wrap .ocpl-lbl {
+      display:block; font-size:10px; font-weight:800; letter-spacing:1px;
+      text-transform:uppercase; color:#115e59; margin:10px 0 4px;
+    }
+    #ocpl-outer-wrap .ocpl-in {
+      padding:8px 11px; border:1px solid #cbd5e1; border-radius:6px;
+      font-size:12.5px; font-family:inherit; background:#fff; color:#0f172a;
+    }
+    #ocpl-outer-wrap .lab-run-btn {
+      background:#0f766e; color:#fff; border:none; border-radius:5px;
+      padding:7px 14px; font-size:11.5px; font-weight:700; cursor:pointer;
+      display:inline-block; line-height:1.3;
+    }
+    #ocpl-outer-wrap .lab-run-btn:hover { filter:brightness(.92); }
+    #ocpl-outer-wrap .lab-run-btn:disabled { opacity:.55; cursor:default; }
+    #ocpl-outer-wrap .lab-out {
+      background:#020817; border:1px solid #334155; border-radius:6px;
+      padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      font-size:11px; color:#00ff41; white-space:pre-wrap; word-break:break-all;
+      max-height:260px; overflow-y:auto; margin-top:6px;
+    }
+  </style>
+
+  <script>
+  (function () {
+    'use strict';
+    var KEY = 'ocpl_training_url_v1';
+
+    window.ocplRun = function (cmdId, outId, btn) {
+      var cmdEl = document.getElementById(cmdId);
+      var out = document.getElementById(outId);
+      if (!cmdEl || !out) return;
+      var cmd = (cmdEl.textContent || '').trim();
+      if (!cmd) return;
+      var label = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Running...'; }
+      out.textContent = '$ ' + cmd.split('\n')[0] + '\n';
+      var es = new EventSource('/api/stream/run-cmd?cmd=' + encodeURIComponent(cmd));
+      es.onmessage = function (e) {
+        out.textContent += e.data + '\n';
+        out.scrollTop = out.scrollHeight;
+        if (e.data.indexOf('[EXIT') === 0 || e.data.indexOf('[ERROR]') === 0) {
+          es.close();
+          if (btn) { btn.disabled = false; btn.textContent = label; }
+        }
+      };
+      es.onerror = function () {
+        es.close();
+        if (btn) { btn.disabled = false; btn.textContent = label; }
+      };
+    };
+
+    /* Only http and https may become an href. URL() is the parser rather than a
+       regex because a regex on URLs gets bypassed by things like
+       "java\tscript:" that the browser still resolves. */
+    function safeUrl(raw) {
+      var text = String(raw || '').trim();
+      if (!text) return null;
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) text = 'https://' + text;
+      var parsed;
+      try { parsed = new URL(text); } catch (e) { return null; }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      if (!parsed.hostname) return null;
+      return parsed.href;
+    }
+
+    function paint(href) {
+      var open = document.getElementById('ocpl-open');
+      var clear = document.getElementById('ocpl-clear');
+      var status = document.getElementById('ocpl-url-status');
+      if (href) {
+        open.href = href;
+        open.style.display = 'inline-block';
+        clear.style.display = 'inline-block';
+        // textContent, never innerHTML - the URL is typed input.
+        status.textContent = 'Linked: ' + href;
+        status.style.color = '#0f766e';
+      } else {
+        open.removeAttribute('href');
+        open.style.display = 'none';
+        clear.style.display = 'none';
+        status.textContent = '';
+      }
+    }
+
+    window.ocplSetUrl = function () {
+      var input = document.getElementById('ocpl-url');
+      var status = document.getElementById('ocpl-url-status');
+      var href = safeUrl(input.value);
+      if (!href) {
+        status.textContent = 'That is not a usable http or https URL.';
+        status.style.color = '#dc2626';
+        paint(null);
+        return;
+      }
+      input.value = href;
+      try { localStorage.setItem(KEY, href); } catch (e) {}
+      paint(href);
+    };
+
+    window.ocplClearUrl = function () {
+      var input = document.getElementById('ocpl-url');
+      if (input) input.value = '';
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      paint(null);
+    };
+
+    // Restore on first open. Re-validated rather than trusted: localStorage is
+    // writable by anything else running on this origin.
+    var toggle = document.getElementById('ocpl-inline-toggle');
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        setTimeout(function () {
+          var saved = null;
+          try { saved = localStorage.getItem(KEY); } catch (e) {}
+          var href = safeUrl(saved);
+          if (href) {
+            var input = document.getElementById('ocpl-url');
+            if (input && !input.value) input.value = href;
+            paint(href);
+          }
+        }, 0);
+      });
+    }
+  })();
+  </script>

@@ -129,6 +129,13 @@
         padding:12px 18px; font-size:12.5px; color:var(--trn-label2);
       }
       #panel-s_train .trn-note b { color:var(--ios-blue-text, #0040DD); }
+      /* The GPU limit is a caveat, not a feature note - amber so it does not
+         read as more of the same reassurance as the line above it. */
+      #panel-s_train .trn-note-gpu {
+        border-color:rgba(180,83,9,.28);
+        background:linear-gradient(180deg, rgba(255,251,235,.96), rgba(254,243,199,.72));
+      }
+      #panel-s_train .trn-note-gpu b { color:#92400e; }
       @media (max-width: 720px) {
         #panel-s_train .trn-hero { padding:34px 20px 30px; }
         #panel-s_train .trn-hero h1 { font-size:34px; }
@@ -178,6 +185,29 @@
       #panel-s_train .trn-sec span.b {
         margin-left:auto; font-size:10px; font-weight:600; letter-spacing:0;
         text-transform:none; padding:3px 11px; border-radius:980px; background:rgba(255,255,255,.85);
+      }
+      /* Sub-part heading. Reads as "this band belongs to the step above" without
+         nesting it inside that band - a rule and a label, indented, so the
+         grouping is visible while every band stays a top-level sibling. */
+      /* Sub-parts of the step above: indented and tinted so they read as
+         belonging to it rather than as peers of the numbered steps. */
+      #panel-s_train .trn-branch-sub {
+        margin-left:28px; padding-left:16px;
+        border-left:2px dashed rgba(0,122,255,.28);
+      }
+      #panel-s_train .trn-subsec {
+        display:flex; align-items:center; gap:10px;
+        margin:16px 0 8px 14px; font-size:10.5px; font-weight:700;
+        letter-spacing:1.1px; text-transform:uppercase; color:var(--trn-label2);
+      }
+      #panel-s_train .trn-subsec::before {
+        content:''; width:16px; height:16px; margin-top:-9px; flex:none;
+        border-left:2px solid rgba(0,122,255,.32);
+        border-bottom:2px solid rgba(0,122,255,.32);
+        border-bottom-left-radius:6px;
+      }
+      #panel-s_train .trn-subsec::after {
+        content:''; flex:1; height:1px; background:linear-gradient(90deg, rgba(0,122,255,.22), transparent);
       }
       #panel-s_train .trn-empty {
         border:1px dashed var(--trn-sep); border-radius:var(--trn-r); background:var(--trn-bg2);
@@ -343,17 +373,25 @@
           enterprise AI, ending in certification. Each programme keeps its own progress, logs and lab
           session.</p>
         <div class="trn-note">
-          <b>Everything runs on Kind by default.</b> Every lab targets a local Kind cluster on Docker &mdash;
-          no cloud credentials, no spend, nothing created outside your own sandbox. Switch any lab to
-          OpenStack&nbsp;/&nbsp;FLEX when you want the production flow.
+          <b>Everything runs on Kind by default &mdash; the AI labs included.</b> Every lab targets a local
+          Kind cluster on Docker: no cloud credentials, no spend, nothing created outside your own
+          sandbox. Switch any lab to OpenStack&nbsp;/&nbsp;FLEX when you want the production flow.
+        </div>
+        <div class="trn-note trn-note-gpu">
+          <b>&#9888;&#65039; GPU acceleration is disabled on Kind.</b> Kind nodes are Docker containers on this
+          host, so the AI labs run their configuration, generation, policy and governance work for real
+          &mdash; but <b>no workload is GPU-accelerated</b> unless this host has an NVIDIA GPU with the
+          container toolkit wired into Kind's runtime. Model serving falls back to CPU. Treat every GPU
+          pool you declare as a declaration, not a running accelerator, until you move the lab to
+          OpenStack&nbsp;/&nbsp;FLEX.
         </div>
       </div>
 
       <div class="trn-path">
         <div class="trn-path-h">The learning path</div>
-        <p class="trn-path-sub">Seven programmes in one sequence, ending in certification. The first three
-          build and operate the platform; the middle two make you fluent in the CLI that drives it; the
-          last two take you to governed AI and prove it.</p>
+        <p class="trn-path-sub">Four steps. Advanced carries three sub-parts &mdash; the event backbone and
+          the two CLI labs; AI Training carries two &mdash; Palantir and Uniphore. Every lab is a top-level
+          band on this page: the grouping is how they relate, not something you have to unfold.</p>
 
         <button class="trn-node" style="--n:#0A7CFF;" type="button" onclick="trainOpenLab('ocqs')">
           <span class="s">Step 1 &middot; Foundation</span>
@@ -363,42 +401,46 @@
         <div class="trn-arrow">&darr;</div>
 
         <button class="trn-node" style="--n:#4CD964;" type="button" onclick="trainOpenLab('ocqp')">
-          <span class="s">Step 2 &middot; Operate</span>
+          <span class="s">Step 2 &middot; Advanced OpenCenter Training</span>
           <span class="n">&#127981; Advanced OpenCenter</span>
           <span class="d">15 modules &mdash; services, networking, secrets, capacity, observability, DR, upgrade, multi-cluster</span>
         </button>
+        <div class="trn-branch trn-branch-sub">
+          <button class="trn-node" style="--n:#FF9500;" type="button" onclick="trainOpenLab('ockl')">
+            <span class="s">2a &middot; Event backbone</span>
+            <span class="n">&#128650; Kafka Training Lab</span>
+            <span class="d">Hands-on Strimzi build &mdash; the data-in-motion layer</span>
+          </button>
+          <button class="trn-node" style="--n:#0891b2;" type="button" onclick="trainOpenLab('ocdd')">
+            <span class="s">2b &middot; The CLI, in depth</span>
+            <span class="n">&#128301; OpenCenter CLI Deep Dive</span>
+            <span class="d">All 80 commands, then test the build and file what you find</span>
+          </button>
+          <button class="trn-node" style="--n:#7c3aed;" type="button" onclick="trainOpenLab('ocda')">
+            <span class="s">2c &middot; The CLI for AI</span>
+            <span class="n">&#129302; CLI for AI Services</span>
+            <span class="d">GPU pools, the AI stack and guardrails as configuration</span>
+          </button>
+        </div>
         <div class="trn-arrow">&darr;</div>
 
-        <button class="trn-node" style="--n:#FF9500;" type="button" onclick="trainOpenLab('ockl')">
-          <span class="s">Step 3 &middot; Event backbone</span>
-          <span class="n">&#128650; Kafka Training Lab</span>
-          <span class="d">Hands-on Strimzi build &mdash; the data-in-motion layer everything above it depends on</span>
-        </button>
-        <div class="trn-arrow">&darr;</div>
-
-        <button class="trn-node" style="--n:#0891b2;" type="button" onclick="trainOpenLab('ocdd')">
-          <span class="s">Step 4 &middot; Master the tool</span>
-          <span class="n">&#128301; OpenCenter CLI Deep Dive</span>
-          <span class="d">All 80 commands across 7 stages &mdash; then test the build yourself and file what you find</span>
-        </button>
-        <div class="trn-arrow">&darr;</div>
-
-        <button class="trn-node" style="--n:#7c3aed;" type="button" onclick="trainOpenLab('ocda')">
-          <span class="s">Step 5 &middot; Drive AI from the CLI</span>
-          <span class="n">&#129302; OpenCenter CLI for AI Services</span>
-          <span class="d">GPU pools, the AI service stack, model credentials and guardrails &mdash; as configuration</span>
-        </button>
-        <div class="trn-arrow">&darr;</div>
-
-        <button class="trn-node" style="--n:#5856D6;" type="button" onclick="trainOpenLab('ocai')">
-          <span class="s">Step 6 &middot; Build the AI platform</span>
-          <span class="n">&#129504; AI Services Training Lab</span>
-          <span class="d">Governed AI on the platform &mdash; GPU pools, model serving, event-driven inference, RAG, PII guardrails</span>
-        </button>
+        <div class="trn-split">Step 3 &middot; AI Training</div>
+        <div class="trn-branch">
+          <button class="trn-node" style="--n:#0f766e;" type="button" onclick="trainOpenLab('ocpl')">
+            <span class="s">3a &middot; Palantir</span>
+            <span class="n">&#128302; OpenStack Palantir Training</span>
+            <span class="d">Foundry on the platform &mdash; landing zone, feeds, connector secrets, governance</span>
+          </button>
+          <button class="trn-node" style="--n:#5856D6;" type="button" onclick="trainOpenLab('ocai')">
+            <span class="s">3b &middot; Uniphore</span>
+            <span class="n">&#129504; Enterprise AI &amp; Uniphore</span>
+            <span class="d">Governed AI &mdash; GPU pools, model serving, event-driven inference, RAG, PII guardrails</span>
+          </button>
+        </div>
         <div class="trn-arrow">&darr;</div>
 
         <button class="trn-node" style="--n:#FF3B30;" type="button" onclick="trainOpenLab('ocqc')">
-          <span class="s">Step 7 &middot; Prove it</span>
+          <span class="s">Step 4 &middot; Prove it</span>
           <span class="n">&#127891; OpenCenter AI Certification Lab</span>
           <span class="d">OCCA / OCCP / OCCX &mdash; evidence that you can build, operate and govern the platform</span>
         </button>
@@ -434,7 +476,7 @@
         </div>
 
         <div class="trn-card" style="--trn-accent:#FF9500;">
-          <div class="trn-card-kick">Step 3 &middot; Hands-on build</div>
+          <div class="trn-card-kick">Step 2a &middot; Advanced</div>
           <h3>&#128650; OpenCenter Kafka Training Lab</h3>
           <p>Build the event backbone for real: preflight, Strimzi operator, a three-node KRaft cluster on
             Cinder storage, a six-partition topic, producers and consumers, consumer groups, a controlled
@@ -449,7 +491,7 @@
         </div>
 
         <div class="trn-card" style="--trn-accent:#0891b2;">
-          <div class="trn-card-kick">Step 4 &middot; Master the tool</div>
+          <div class="trn-card-kick">Step 2b &middot; Advanced</div>
           <h3>&#128301; OpenCenter CLI Deep Dive</h3>
           <p>Build the CLI from source, walk all 80 commands across the seven lifecycle stages, then run the
             test bench against your own build and read the evidence. Ends adversarially: rediscover six real
@@ -464,7 +506,7 @@
         </div>
 
         <div class="trn-card" style="--trn-accent:#7c3aed;">
-          <div class="trn-card-kick">Step 5 &middot; Drive AI from the CLI</div>
+          <div class="trn-card-kick">Step 2c &middot; Advanced</div>
           <h3>&#129302; OpenCenter CLI for AI Services</h3>
           <p>There is no <code>opencenter ai</code> command &mdash; and that is the lesson. Express a GPU pool,
             a model-serving stack, model credentials and policy guardrails through the CLI's ordinary verbs,
@@ -478,9 +520,24 @@
           <button class="trn-go" type="button" onclick="trainOpenLab('ocda')">Open CLI for AI &rarr;</button>
         </div>
 
+        <div class="trn-card" style="--trn-accent:#0f766e;">
+          <div class="trn-card-kick">Step 3a &middot; AI Training</div>
+          <h3>&#128302; OpenStack Palantir Training</h3>
+          <p>How Palantir Foundry sits on the platform you built &mdash; the landing zone, identity
+            federation, the Kafka feeds that keep an ontology current, connector secrets, and the policy
+            that governs it. Paste your own Palantir course URL and the band links straight to it.</p>
+          <div class="trn-pills">
+            <span class="trn-pill">5 missions</span>
+            <span class="trn-pill">2&ndash;2.5 hours</span>
+            <span class="trn-pill">Ontology &middot; feeds &middot; governance</span>
+            <span class="trn-pill mock">Mockup</span>
+          </div>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocpl')">Open Palantir Training &rarr;</button>
+        </div>
+
         <div class="trn-card" style="--trn-accent:#5856D6;">
-          <div class="trn-card-kick">Step 6 &middot; Build the AI platform</div>
-          <h3>&#129504; AI Services Training Lab</h3>
+          <div class="trn-card-kick">Step 3b &middot; AI Training</div>
+          <h3>&#129504; Enterprise AI &amp; Uniphore</h3>
           <p>Put governed enterprise AI on the platform you built: a GPU worker pool on FLEX, a model-serving
             layer, inference driven by Kafka events rather than batch jobs, retrieval with citations, PII
             redaction and policy guardrails, then cost per business outcome.</p>
@@ -494,7 +551,7 @@
         </div>
 
         <div class="trn-card" style="--trn-accent:#FF3B30;">
-          <div class="trn-card-kick">Step 7 &middot; Prove it</div>
+          <div class="trn-card-kick">Step 4 &middot; Prove it</div>
           <h3>&#127891; OpenCenter AI Certification Lab</h3>
           <p>The certification blueprint &mdash; OCCA, OCCP and OCCX tracks, the competency statements behind
             each one, and which lab in the path produces the evidence for each statement.</p>
@@ -530,17 +587,34 @@
            single live copy in and out of this mount to avoid duplicating the
            ocqs-/ocqp-/ocqc- element ids across two placements; with only one
            placement that machinery is unnecessary. -->
-      {# Rendered in learning-path order: quick starter, advanced, kafka, CLI
-         deep dive, CLI for AI, AI services, certification. The order here is
-         the order a learner scrolls through them, so it should keep matching
-         the path diagram above. #}
+      {# Grouped, not nested. Kafka and the two CLI bands are parts of Advanced;
+         Palantir and Uniphore are parts of AI Training. They are expressed as
+         section headings between sibling bands rather than by putting one
+         band's markup inside another's - every band stays a direct child here,
+         one click from open, and no band is hidden behind a parent's collapsed
+         toggle. Nesting <details> inside <details> would also break the inline
+         toggles, which resolve their own ids via getElementById. #}
       <div id="train-labs-mount">
+
+        <div class="trn-sec">Step 1 &middot; Foundation<span class="b">Start here</span></div>
         {% include "partials/_lab_bootcamp.html" %}
+
+        <div class="trn-sec">Step 2 &middot; Advanced OpenCenter Training<span class="b">Core curriculum &middot; Kafka &middot; the CLI</span></div>
         {% include "partials/_lab_advanced.html" %}
+        <div class="trn-subsec">2a &middot; Event backbone</div>
         {% include "partials/_lab_kafka.html" %}
+        <div class="trn-subsec">2b &middot; The command line, in depth</div>
         {% include "partials/_lab_cli_deepdive.html" %}
+        <div class="trn-subsec">2c &middot; The command line for AI workloads</div>
         {% include "partials/_lab_cli_ai.html" %}
+
+        <div class="trn-sec">Step 3 &middot; AI Training<span class="b">Palantir &middot; Uniphore</span></div>
+        <div class="trn-subsec">3a &middot; Palantir Foundry on OpenCenter</div>
+        {% include "partials/_lab_palantir.html" %}
+        <div class="trn-subsec">3b &middot; Enterprise AI with Uniphore</div>
         {% include "partials/_lab_ai_uniphore.html" %}
+
+        <div class="trn-sec">Step 4 &middot; Certification<span class="b">Prove it</span></div>
         {% include "partials/_lab_certification.html" %}
       </div>
 

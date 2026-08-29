@@ -824,7 +824,9 @@ class OpenCenterCliDeepDiveBands(unittest.TestCase):
         app.config.update(TESTING=True)
 
     def test_the_cli_band_prefixes_are_accepted(self):
-        for command_id in ("ocdd-cmd-build", "ocda-cmd-pool", "ocdd-cmd-cat-17"):
+        for command_id in (
+            "ocdd-cmd-build", "ocda-cmd-pool", "ocdd-cmd-cat-17", "ocpl-cmd-init",
+        ):
             ok, why = _opencenter_lab_command_policy(
                 command_id, "opencenter cluster list"
             )
