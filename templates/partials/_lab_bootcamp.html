@@ -570,7 +570,7 @@ opencenter cluster --help</div>
             <label class="ocqs-label">Git Provider</label>
             <select class="ocqs-select" id="ocqs-gitprovider" onchange="ocqsUpdate()"><option value="github" selected>GitHub</option><option value="gitlab">GitLab</option><option value="other">Other HTTPS Git</option></select>
             <label class="ocqs-label" style="margin-top:8px;">GitOps Repository URL</label>
-            <input class="ocqs-input" id="ocqs-gitrepo" value="ssh://git@github.com/Sherlock2019/opencenter-my-cluster-gitops.git" placeholder="ssh://git@github.com/YOUR_USER/opencenter-my-cluster-gitops.git" oninput="ocqsUpdate();ocqsReqCheck()">
+            <input class="ocqs-input" id="ocqs-gitrepo" value="" placeholder="ssh://git@github.com/YOUR_USER/opencenter-my-cluster-gitops.git" oninput="ocqsUpdate();ocqsReqCheck()">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
               <div><label class="ocqs-label">Git Branch</label><input class="ocqs-input" id="ocqs-gitbranch" value="main" oninput="ocqsUpdate()"></div>
               <div><label class="ocqs-label">Git Auth Method</label><select class="ocqs-select" id="ocqs-gitauth" onchange="ocqsUpdate();ocqsReqCheck()"><option value="token">HTTPS token</option><option value="ssh" selected>SSH key (default) — uses the key OpenCenter generates for this cluster</option></select></div>
@@ -1514,7 +1514,7 @@ opencenter cluster validate my-cluster</div>
 git status
 git add .
 git commit -m "Initial OpenCenter GitOps generation for my-cluster" 2>/dev/null || true
-git remote set-url origin git@github.com:Sherlock2019/opencenter-my-cluster-gitops.git
+git remote set-url origin git@github.com:YOUR_USER/opencenter-my-cluster-gitops.git
 git branch -M main
 git push -u origin main</div>
           <button class="ocqs-btn ocqs-btn-copy" onclick="ocqsCopyCmd('ocqs-cmd-8','ocqs-st-8')">📋 Copy</button><button id="ocqs-run-8" onclick="ocqsRunCmd('ocqs-cmd-8','ocqs-out-8','ocqs-run-8')" style="background:#1e3a5f;color:#5AA9FF;border:1px solid #334155;border-radius:4px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;">&#9654; Run</button><button onclick="ocqsCopyOut('ocqs-out-8',this)" style="background:#334155;color:#cbd5e1;border:1px solid #475569;border-radius:4px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;margin-left:4px;">&#128203; Copy Output</button>
@@ -1781,19 +1781,19 @@ User Access
               <span style="color:#94a3b8;">Cluster: <span style="color:#4ade80;">test8cluster</span></span>
               <span style="color:#94a3b8;">Deployed: <span style="color:#5AA9FF;">2026-07-15 23:12 ICT</span></span>
               <span style="color:#94a3b8;">Target region: <span style="color:#fbbf24;">FLEX IAD3</span></span>
-              <span style="color:#94a3b8;">API endpoint: <span style="color:#94a3b8;">https://146.20.60.102:443</span></span>
+              <span style="color:#94a3b8;">API endpoint: <span style="color:#94a3b8;">https://203.0.113.10:443</span></span>
               <span style="color:#94a3b8;">Kubernetes: <span style="color:#5AA9FF;">v1.35.4</span></span>
             </div>
             <table class="ocqs-req-table" style="font-size:11px;margin-top:10px;">
               <thead><tr><th>Component</th><th>Role</th><th>Status</th><th>Internal IP</th><th>External IP</th><th>OS / Runtime</th></tr></thead>
               <tbody>
-                <tr><td><code>test8cluster-cp0</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.2.129.224</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
-                <tr><td><code>test8cluster-cp1</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.2.130.25</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
-                <tr><td><code>test8cluster-cp2</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.2.130.139</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
-                <tr><td><code>test8cluster-wn0</code></td><td>worker</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.2.129.33</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
-                <tr><td><code>test8cluster-wn1</code></td><td>worker</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.2.131.122</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
-                <tr><td><code>test8cluster-bastion</code></td><td>bastion / admin</td><td style="color:#15803d;font-weight:800;">Active</td><td><code>10.2.131.158</code></td><td><code>146.20.61.157</code></td><td>Ubuntu 22.04.5 LTS &middot; kubeconfig + GitOps bootstrap</td></tr>
-                <tr><td><code>kube-apiserver VIP</code></td><td>API endpoint</td><td style="color:#15803d;font-weight:800;">Ready</td><td>&mdash;</td><td><code>146.20.60.102:443</code></td><td>HA VIP fronting cp0/cp1/cp2</td></tr>
+                <tr><td><code>test8cluster-cp0</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.0.10.11</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
+                <tr><td><code>test8cluster-cp1</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.0.10.12</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
+                <tr><td><code>test8cluster-cp2</code></td><td>control-plane</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.0.10.13</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
+                <tr><td><code>test8cluster-wn0</code></td><td>worker</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.0.10.21</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
+                <tr><td><code>test8cluster-wn1</code></td><td>worker</td><td style="color:#15803d;font-weight:800;">Ready</td><td><code>10.0.10.22</code></td><td>&mdash;</td><td>Ubuntu 22.04.5 LTS &middot; containerd 2.2.3</td></tr>
+                <tr><td><code>test8cluster-bastion</code></td><td>bastion / admin</td><td style="color:#15803d;font-weight:800;">Active</td><td><code>10.0.10.31</code></td><td><code>203.0.113.20</code></td><td>Ubuntu 22.04.5 LTS &middot; kubeconfig + GitOps bootstrap</td></tr>
+                <tr><td><code>kube-apiserver VIP</code></td><td>API endpoint</td><td style="color:#15803d;font-weight:800;">Ready</td><td>&mdash;</td><td><code>203.0.113.10:443</code></td><td>HA VIP fronting cp0/cp1/cp2</td></tr>
               </tbody>
             </table>
             <div style="font-size:10px;color:#64748b;margin-top:6px;">Live check: <code>kubectl --kubeconfig $HOME/.config/opencenter/clusters/state/my-org/test8cluster/kubeconfig.yaml get nodes -o wide</code></div>
@@ -1921,12 +1921,12 @@ User Access
         function seed(){
           return [
             { deployment_id:'deploy-2026-07-15-008', cluster_name:'test8cluster', provider:'OpenStack / FLEX (IAD3)', status:'Success',
-              started_at:'2026-07-10 16:57', ended_at:'2026-07-10 22:17', duration:'5h20m (incl. 6 root-cause fixes)', operator:'dzoan',
+              started_at:'2026-07-10 16:57', ended_at:'2026-07-10 22:17', duration:'5h20m (incl. 6 root-cause fixes)', operator:'lab-operator',
               git_commit_sha:'6116ccc', config_checksum:'sha256:my5th-iad3', confidence_score:97, badge:'Last Known Good', redeployable:true,
               generated_gitops_path:'$HOME/.config/opencenter/clusters/gitops/my-org',
               tool_versions:{ opencenter:'dev (calico pin + force-conflicts + reinstall guardrail)', kubespray:'2.31.0', opentofu:'1.12.3', fluxcd:'2.9.0', helm:'4.2.2' },
               image_manifest:'ubuntu-24.04 / calico v3.31.6 / cert-manager v1.18.2 / headlamp 0.35.0',
-              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: test8cluster\n    kubernetes: 1.35.4 (3 cp + 2 wn)\n    endpoint: https://146.20.60.102:443\n  infrastructure:\n    provider: openstack (IAD3)\n    application_credential_id: <from blueprint>\n    application_credential_secret: <secret-ref>\n  gitops:\n    url: ssh://git@github.com/Sherlock2019/opencenter-my-cluster-gitops.git\n    auth: ssh (~/.ssh/id_rsa)\n\nconfig files for redeploy (all committed at 173156f):\n  blueprint: $HOME/.config/opencenter/clusters/blueprints/my-org/test8cluster/test8cluster-config.yaml\n  calico values: applications/overlays/test8cluster/services/calico/helm-values/override_values.yaml (no windowsDataplane)\n  flux entrypoint: clusters/test8cluster/apps.yaml\n  overlay placeholder: applications/overlays/test8cluster/flux-system/kustomization.yaml\n  sources (quoted tags): applications/overlays/test8cluster/services/sources/*.yaml\n  kubeconfig: $HOME/.config/opencenter/clusters/state/my-org/test8cluster/kubeconfig.yaml\n  sops key: $HOME/.config/opencenter/clusters/secrets/my-org/test8cluster/age/keys/\nsecrets: SOPS age (refs only)',
+              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: test8cluster\n    kubernetes: 1.35.4 (3 cp + 2 wn)\n    endpoint: https://203.0.113.10:443\n  infrastructure:\n    provider: openstack (IAD3)\n    application_credential_id: <from blueprint>\n    application_credential_secret: <secret-ref>\n  gitops:\n    url: ssh://git@github.com/YOUR_USER/opencenter-my-cluster-gitops.git\n    auth: ssh (~/.ssh/id_rsa)\n\nconfig files for redeploy (all committed at 173156f):\n  blueprint: $HOME/.config/opencenter/clusters/blueprints/my-org/test8cluster/test8cluster-config.yaml\n  calico values: applications/overlays/test8cluster/services/calico/helm-values/override_values.yaml (no windowsDataplane)\n  flux entrypoint: clusters/test8cluster/apps.yaml\n  overlay placeholder: applications/overlays/test8cluster/flux-system/kustomization.yaml\n  sources (quoted tags): applications/overlays/test8cluster/services/sources/*.yaml\n  kubeconfig: $HOME/.config/opencenter/clusters/state/my-org/test8cluster/kubeconfig.yaml\n  sops key: $HOME/.config/opencenter/clusters/secrets/my-org/test8cluster/age/keys/\nsecrets: SOPS age (refs only)',
               phases:[ {n:'Configure',s:'ok',d:'25m',i:3}, {n:'Generate',s:'ok',d:'4m',i:1}, {n:'Provision',s:'ok',d:'54m',i:2}, {n:'Kubernetes Install',s:'ok',d:'40m',i:3}, {n:'GitOps Reconcile',s:'ok',d:'55m',i:4}, {n:'Validate',s:'ok',d:'5m',i:0} ],
               issues:[
                 ['Configure','DFW3 secgroup quota / flavor / image not found','Region switch DFW3 to IAD3 left stale flavor + image IDs','Set IAD3 Ubuntu image + gp flavors in blueprint','Platform Engineer','Fixed'],
@@ -1939,12 +1939,12 @@ User Access
                 ['Validate','All checks green','-','-','Ops','Healthy'] ],
               validation_report:{ nodes:'5/5 Ready', kustomizations:'20/20 Ready', helmreleases:'7/7 installed', pods:'63 total, 0 failing', drift:'none', last_validated:'2026-07-10 22:30' } },
             { deployment_id:'deploy-2026-07-09-001', cluster_name:'my1st-opencenter-cluster', provider:'OpenStack / FLEX', status:'Success',
-              started_at:'2026-07-09 21:26', ended_at:'2026-07-09 23:59', duration:'82 min', operator:'dzoan',
+              started_at:'2026-07-09 21:26', ended_at:'2026-07-09 23:59', duration:'82 min', operator:'lab-operator',
               git_commit_sha:'68266d5', config_checksum:'sha256:91ac07e2', confidence_score:98, badge:'Last Known Good', redeployable:true,
               generated_gitops_path:'$HOME/.config/opencenter/clusters/gitops/my-org',
               tool_versions:{ opencenter:'0.0.1-90992c1', kubespray:'2.31.0', opentofu:'1.12.3', fluxcd:'2.x', helm:'4.2.2' },
               image_manifest:'ubuntu-24.04 (6e3967a7) / calico v3.31.6 / cert-manager v1.18.2 / headlamp 0.35.0',
-              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: my1st-opencenter-cluster\n    kubernetes: 1.35.4 (3 cp + 2 wn)\n  infrastructure:\n    provider: openstack (IAD3)\n    application_credential_id: 3e27a1c8...\n    application_credential_secret: <secret-ref>\n  gitops:\n    url: ssh://git@github.com/Sherlock2019/opencenter-my-cluster-gitops.git\n    auth: ssh (~/.ssh/id_rsa)\nsecrets: SOPS age (refs only)',
+              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: my1st-opencenter-cluster\n    kubernetes: 1.35.4 (3 cp + 2 wn)\n  infrastructure:\n    provider: openstack (IAD3)\n    application_credential_id: &lt;app-cred-id&gt;\n    application_credential_secret: <secret-ref>\n  gitops:\n    url: ssh://git@github.com/YOUR_USER/opencenter-my-cluster-gitops.git\n    auth: ssh (~/.ssh/id_rsa)\nsecrets: SOPS age (refs only)',
               phases:[ {n:'Configure',s:'ok',d:'12m',i:1}, {n:'Generate',s:'ok',d:'3m',i:1}, {n:'Provision',s:'ok',d:'11m',i:1}, {n:'Kubernetes Install',s:'ok',d:'28m',i:1}, {n:'GitOps Reconcile',s:'ok',d:'21m',i:3}, {n:'Validate',s:'ok',d:'4m',i:0} ],
               issues:[
                 ['Configure','Stub CHANGEME credentials','Blueprint created from template','Applied real app credential + project id','Platform Engineer','Fixed'],
@@ -1956,12 +1956,12 @@ User Access
                 ['Validate','All checks green','-','-','Ops','Healthy'] ],
               validation_report:{ nodes:'5/5 Ready', kustomizations:'19/19 Ready', helmreleases:'7/7 installed', pods:'65 total, 0 failing', drift:'none', last_validated:'2026-07-09 23:59' } },
             { deployment_id:'deploy-2026-07-09-002', cluster_name:'my2nd-opencenter-cluster', provider:'OpenStack / FLEX', status:'Failed',
-              started_at:'2026-07-09 23:05', ended_at:'2026-07-09 23:38', duration:'33 min', operator:'dzoan',
+              started_at:'2026-07-09 23:05', ended_at:'2026-07-09 23:38', duration:'33 min', operator:'lab-operator',
               git_commit_sha:'e77afc0', config_checksum:'sha256:44be19c1', confidence_score:41, badge:'Failed', redeployable:true,
               generated_gitops_path:'$HOME/.config/opencenter/clusters/gitops/my-org',
               tool_versions:{ opencenter:'0.0.1-90992c1', kubespray:'2.31.0', opentofu:'1.12.3', fluxcd:'2.x', helm:'4.2.2' },
               image_manifest:'ubuntu-24.04 (6e3967a7) / calico v3.31.6',
-              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: my2nd-opencenter-cluster\n  infrastructure:\n    provider: openstack (IAD3)\n    external_network: 27f1ceeb...\n  gitops:\n    url: ssh://git@github.com/Sherlock2019/opencenter-my-cluster-gitops.git\nsecrets: SOPS age (refs only)',
+              opencenter_config_snapshot:'opencenter:\n  cluster:\n    cluster_name: my2nd-opencenter-cluster\n  infrastructure:\n    provider: openstack (IAD3)\n    external_network: &lt;external-network-id&gt;\n  gitops:\n    url: ssh://git@github.com/YOUR_USER/opencenter-my-cluster-gitops.git\nsecrets: SOPS age (refs only)',
               phases:[ {n:'Configure',s:'ok',d:'9m',i:3}, {n:'Generate',s:'ok',d:'3m',i:1}, {n:'Provision',s:'bad',d:'21m',i:2}, {n:'Kubernetes Install',s:'warn',d:'-',i:1}, {n:'GitOps Reconcile',s:'warn',d:'-',i:0}, {n:'Validate',s:'warn',d:'-',i:0} ],
               issues:[
                 ['Configure','Region mismatch between target selector and blueprint','Keystone catalog region must match selected target','Wired selected region through metadata, cloud, DNS, and generated assets','Platform Engineer','Fixed'],
@@ -1971,7 +1971,7 @@ User Access
                 ['Kubernetes Install','apt Manage packages failed','No outbound connectivity from subnet','Under investigation','Cloud Ops','Open'] ],
               validation_report:{ nodes:'unknown', kustomizations:'-', helmreleases:'-', pods:'-', drift:'-', last_validated:'never' } },
             { deployment_id:'deploy-2026-07-08-000', cluster_name:'demo', provider:'OpenStack / FLEX', status:'Fixed',
-              started_at:'2026-07-08 10:04', ended_at:'2026-07-08 11:12', duration:'68 min', operator:'dzoan',
+              started_at:'2026-07-08 10:04', ended_at:'2026-07-08 11:12', duration:'68 min', operator:'lab-operator',
               git_commit_sha:'a1b2c3d', config_checksum:'sha256:77aa01f9', confidence_score:87, badge:'Superseded', redeployable:false,
               generated_gitops_path:'$HOME/.config/opencenter/clusters/gitops/my-org',
               tool_versions:{ opencenter:'0.0.1', kubespray:'2.31.0', opentofu:'1.12.3', fluxcd:'2.x', helm:'4.2.2' },

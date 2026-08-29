@@ -279,12 +279,13 @@
 
       <div class="trn-path">
         <div class="trn-path-h">The learning path</div>
-        <p class="trn-path-sub">Three sequential programmes build the platform, then the path branches into two
-          specialist tracks. Take either or both &mdash; they do not depend on each other.</p>
+        <p class="trn-path-sub">Seven programmes in one sequence, ending in certification. The first three
+          build and operate the platform; the middle two make you fluent in the CLI that drives it; the
+          last two take you to governed AI and prove it.</p>
 
         <button class="trn-node" style="--n:#0A7CFF;" type="button" onclick="trainOpenLab('ocqs')">
           <span class="s">Step 1 &middot; Foundation</span>
-          <span class="n">&#127957; OpenCenter Boot Camp</span>
+          <span class="n">&#127957; OpenCenter Quick Starter</span>
           <span class="d">Deploy your first cluster in an isolated sandbox</span>
         </button>
         <div class="trn-arrow">&darr;</div>
@@ -298,30 +299,43 @@
 
         <button class="trn-node" style="--n:#FF9500;" type="button" onclick="trainOpenLab('ockl')">
           <span class="s">Step 3 &middot; Event backbone</span>
-          <span class="n">&#128650; Kafka Event Backbone</span>
+          <span class="n">&#128650; Kafka Training Lab</span>
           <span class="d">Hands-on Strimzi build &mdash; the data-in-motion layer everything above it depends on</span>
         </button>
         <div class="trn-arrow">&darr;</div>
 
-        <div class="trn-split">Then branch &mdash; either or both</div>
-        <div class="trn-branch">
-          <button class="trn-node" style="--n:#FF3B30;" type="button" onclick="trainOpenLab('ocqc')">
-            <span class="s">Track A &middot; Prove it</span>
-            <span class="n">&#127891; OpenCenter Certification</span>
-            <span class="d">OCCA / OCCP / OCCX &mdash; evidence that you can operate the platform</span>
-          </button>
-          <button class="trn-node" style="--n:#5856D6;" type="button" onclick="trainOpenLab('ocai')">
-            <span class="s">Track B &middot; Specialise</span>
-            <span class="n">&#129504; Enterprise AI &amp; Uniphore Specialist</span>
-            <span class="d">Governed AI on top of the platform &mdash; GPU pools, event-driven inference, RAG, guardrails</span>
-          </button>
-        </div>
+        <button class="trn-node" style="--n:#0891b2;" type="button" onclick="trainOpenLab('ocdd')">
+          <span class="s">Step 4 &middot; Master the tool</span>
+          <span class="n">&#128301; OpenCenter CLI Deep Dive</span>
+          <span class="d">All 80 commands across 7 stages &mdash; then test the build yourself and file what you find</span>
+        </button>
+        <div class="trn-arrow">&darr;</div>
+
+        <button class="trn-node" style="--n:#7c3aed;" type="button" onclick="trainOpenLab('ocda')">
+          <span class="s">Step 5 &middot; Drive AI from the CLI</span>
+          <span class="n">&#129302; OpenCenter CLI for AI Services</span>
+          <span class="d">GPU pools, the AI service stack, model credentials and guardrails &mdash; as configuration</span>
+        </button>
+        <div class="trn-arrow">&darr;</div>
+
+        <button class="trn-node" style="--n:#5856D6;" type="button" onclick="trainOpenLab('ocai')">
+          <span class="s">Step 6 &middot; Build the AI platform</span>
+          <span class="n">&#129504; AI Services Training Lab</span>
+          <span class="d">Governed AI on the platform &mdash; GPU pools, model serving, event-driven inference, RAG, PII guardrails</span>
+        </button>
+        <div class="trn-arrow">&darr;</div>
+
+        <button class="trn-node" style="--n:#FF3B30;" type="button" onclick="trainOpenLab('ocqc')">
+          <span class="s">Step 7 &middot; Prove it</span>
+          <span class="n">&#127891; OpenCenter AI Certification Lab</span>
+          <span class="d">OCCA / OCCP / OCCX &mdash; evidence that you can build, operate and govern the platform</span>
+        </button>
       </div>
 
       <div class="trn-grid">
         <div class="trn-card" style="--trn-accent:#0A7CFF;">
-          <div class="trn-card-kick">Level 1 &middot; Start here</div>
-          <h3>&#127957; OpenCenter Boot Camp</h3>
+          <div class="trn-card-kick">Step 1 &middot; Start here</div>
+          <h3>&#127957; OpenCenter Quick Starter</h3>
           <p>Deploy your first OpenCenter cluster in an isolated per-learner sandbox. Guided configuration,
             credentials, validation, generate and deploy &mdash; with a real lab session, training log and
             cohort review.</p>
@@ -330,11 +344,11 @@
             <span class="trn-pill">Training log</span>
             <span class="trn-pill">Cohort review</span>
           </div>
-          <button class="trn-go" type="button" onclick="trainOpenLab('ocqs')">Open Boot Camp &rarr;</button>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocqs')">Open Quick Starter &rarr;</button>
         </div>
 
         <div class="trn-card" style="--trn-accent:#4CD964;">
-          <div class="trn-card-kick">Level 2 &middot; Full curriculum</div>
+          <div class="trn-card-kick">Step 2 &middot; Full curriculum</div>
           <h3>&#127981; Advanced OpenCenter Training</h3>
           <p>Fifteen modules across five levels: plan and build the city, make it useful and safe, operate and
             protect it, manage a region of clusters, then prove operational readiness in a capstone mission.
@@ -348,7 +362,7 @@
         </div>
 
         <div class="trn-card" style="--trn-accent:#FF9500;">
-          <div class="trn-card-kick">Level 2 &middot; Hands-on build</div>
+          <div class="trn-card-kick">Step 3 &middot; Hands-on build</div>
           <h3>&#128650; OpenCenter Kafka Training Lab</h3>
           <p>Build the event backbone for real: preflight, Strimzi operator, a three-node KRaft cluster on
             Cinder storage, a six-partition topic, producers and consumers, consumer groups, a controlled
@@ -362,23 +376,39 @@
           <button class="trn-go" type="button" onclick="trainOpenLab('ockl')">Open Kafka Lab &rarr;</button>
         </div>
 
-        <div class="trn-card" style="--trn-accent:#FF3B30;">
-          <div class="trn-card-kick">Level 3 &middot; Prove it</div>
-          <h3>&#127891; OpenCenter Certification</h3>
-          <p>The certification blueprint &mdash; OCCA, OCCP and OCCX tracks, the competency statements behind
-            each one, and which lab produces the evidence for each statement.</p>
+        <div class="trn-card" style="--trn-accent:#0891b2;">
+          <div class="trn-card-kick">Step 4 &middot; Master the tool</div>
+          <h3>&#128301; OpenCenter CLI Deep Dive</h3>
+          <p>Build the CLI from source, walk all 80 commands across the seven lifecycle stages, then run the
+            test bench against your own build and read the evidence. Ends adversarially: rediscover six real
+            defects, hunt for new ones, and file them in the bench's own finding format.</p>
           <div class="trn-pills">
-            <span class="trn-pill">OCCA</span>
-            <span class="trn-pill">OCCP</span>
-            <span class="trn-pill">OCCX</span>
-            <span class="trn-pill mock">Blueprint mockup</span>
+            <span class="trn-pill">10 missions</span>
+            <span class="trn-pill">4&ndash;5 hours</span>
+            <span class="trn-pill">80 commands &middot; 7 stages</span>
+            <span class="trn-pill live">Hands-on &middot; file bugs</span>
           </div>
-          <button class="trn-go" type="button" onclick="trainOpenLab('ocqc')">Open Certification &rarr;</button>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocdd')">Open CLI Deep Dive &rarr;</button>
+        </div>
+
+        <div class="trn-card" style="--trn-accent:#7c3aed;">
+          <div class="trn-card-kick">Step 5 &middot; Drive AI from the CLI</div>
+          <h3>&#129302; OpenCenter CLI for AI Services</h3>
+          <p>There is no <code>opencenter ai</code> command &mdash; and that is the lesson. Express a GPU pool,
+            a model-serving stack, model credentials and policy guardrails through the CLI's ordinary verbs,
+            generate the manifests, and check every enabled service really produced one.</p>
+          <div class="trn-pills">
+            <span class="trn-pill">8 missions</span>
+            <span class="trn-pill">3&ndash;3.5 hours</span>
+            <span class="trn-pill">GPU pools &middot; SOPS &middot; Kyverno</span>
+            <span class="trn-pill live">Hands-on</span>
+          </div>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocda')">Open CLI for AI &rarr;</button>
         </div>
 
         <div class="trn-card" style="--trn-accent:#5856D6;">
-          <div class="trn-card-kick">Track B &middot; Specialist</div>
-          <h3>&#129504; Enterprise AI &amp; Uniphore Specialist</h3>
+          <div class="trn-card-kick">Step 6 &middot; Build the AI platform</div>
+          <h3>&#129504; AI Services Training Lab</h3>
           <p>Put governed enterprise AI on the platform you built: a GPU worker pool on FLEX, a model-serving
             layer, inference driven by Kafka events rather than batch jobs, retrieval with citations, PII
             redaction and policy guardrails, then cost per business outcome.</p>
@@ -388,7 +418,21 @@
             <span class="trn-pill">GPU &middot; RAG &middot; Guardrails</span>
             <span class="trn-pill mock">Curriculum mockup</span>
           </div>
-          <button class="trn-go" type="button" onclick="trainOpenLab('ocai')">Open AI Specialist Lab &rarr;</button>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocai')">Open AI Services Lab &rarr;</button>
+        </div>
+
+        <div class="trn-card" style="--trn-accent:#FF3B30;">
+          <div class="trn-card-kick">Step 7 &middot; Prove it</div>
+          <h3>&#127891; OpenCenter AI Certification Lab</h3>
+          <p>The certification blueprint &mdash; OCCA, OCCP and OCCX tracks, the competency statements behind
+            each one, and which lab in the path produces the evidence for each statement.</p>
+          <div class="trn-pills">
+            <span class="trn-pill">OCCA</span>
+            <span class="trn-pill">OCCP</span>
+            <span class="trn-pill">OCCX</span>
+            <span class="trn-pill mock">Blueprint mockup</span>
+          </div>
+          <button class="trn-go" type="button" onclick="trainOpenLab('ocqc')">Open Certification &rarr;</button>
         </div>
 
         <div class="trn-card" style="--trn-accent:var(--ios-gray,#8E8E93);border-style:dashed;">
@@ -414,12 +458,18 @@
            single live copy in and out of this mount to avoid duplicating the
            ocqs-/ocqp-/ocqc- element ids across two placements; with only one
            placement that machinery is unnecessary. -->
+      {# Rendered in learning-path order: quick starter, advanced, kafka, CLI
+         deep dive, CLI for AI, AI services, certification. The order here is
+         the order a learner scrolls through them, so it should keep matching
+         the path diagram above. #}
       <div id="train-labs-mount">
         {% include "partials/_lab_bootcamp.html" %}
         {% include "partials/_lab_advanced.html" %}
         {% include "partials/_lab_kafka.html" %}
-        {% include "partials/_lab_certification.html" %}
+        {% include "partials/_lab_cli_deepdive.html" %}
+        {% include "partials/_lab_cli_ai.html" %}
         {% include "partials/_lab_ai_uniphore.html" %}
+        {% include "partials/_lab_certification.html" %}
       </div>
 
       <!-- The Kafka and AI labs are homed in the OpenCenter sub-stage alongside the

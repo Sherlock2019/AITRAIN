@@ -1,0 +1,1046 @@
+  <!-- ══════════════════════════════════════════════════════════════════════
+       ocdd- — openCenter CLI Deep Dive.
+
+       Two things make this band different from the others, both deliberate:
+
+       1. The command reference is NOT written here. It is rendered at runtime
+          from /api/opencenter/cli-catalog, which serves the test bench's own
+          config/commands.json — the file generated from the CLI's help tree.
+          A hand-written reference for 80 commands starts drifting from the
+          binary the day it is written; this one cannot.
+
+       2. The learner files defects in the bench's Finding shape
+          (internal/e2e.Finding), so a report from this lab merges with the
+          bench's report.json instead of becoming a second, incompatible
+          bug list somebody has to reconcile by hand.
+
+       Command blocks use class="ocdd-cmd" so ocLabCommandId() in
+       _oc_lab_prelude.html finds them and posts a real command id.
+  ═══════════════════════════════════════════════════════════════════════ -->
+  <div id="ocdd-outer-wrap" data-lab-band
+       style="--lab-accent:#0891b2;--lab-accent-dark:#0e7490;--lab-accent-soft:#ecfeff;
+              margin-bottom:18px;border:2px solid #0891b2;border-radius:12px;overflow:hidden;
+              box-shadow:0 2px 8px rgba(8,145,178,.16);">
+    <div id="ocdd-inline-toggle" onclick="(function(){var b=document.getElementById('ocdd-inline-body');var a=document.getElementById('ocdd-inline-arrow');var open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▶':'▼';})()" style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#0e7490,#0891b2,#22d3ee);cursor:pointer;user-select:none;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:20px;">&#128301;</span>
+        <div>
+          <div style="font-size:15px;font-weight:800;color:#fff;">openCenter CLI Deep Dive</div>
+          <div style="font-size:12px;color:#cffafe;margin-top:2px;">Learn every command, then test the build and file what you find</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:10px;font-weight:800;letter-spacing:1px;background:#cffafe;color:#0e7490;padding:3px 10px;border-radius:999px;">ocdd &middot; 10 MISSIONS</span>
+        <span id="ocdd-inline-arrow" style="color:#fff;font-size:16px;font-weight:900;">▶</span>
+      </div>
+    </div>
+    <div id="ocdd-inline-body" style="display:none;background:#f0f4f8;padding:0;">
+
+    <div class="lab">
+
+      <div class="lab-hero">
+        <div class="lab-kick">openCenter CLI &middot; hands-on + adversarial</div>
+        <h3>&#128301; Can this build do what it says?</h3>
+        <div class="lab-tag">You have a CLI that claims to create, run and remove a Kubernetes platform. Prove it &mdash; or find where it lies.</div>
+        <div class="lab-flow">
+          Every other lab here uses the openCenter CLI to build something. This one puts the CLI
+          <i>itself</i> under test. You will build the binary from source, walk all seven lifecycle
+          stages command by command, run the test bench against your build, and read the evidence it
+          leaves behind. Then you go hunting: <b style="color:#fff;">a command that exits 0 while doing
+          nothing is a defect, and finding one is the point of this lab.</b>
+        </div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Two questions, and a build can pass one while failing the other</div>
+        <div class="lab-grid">
+          <ul class="t" style="margin:0;">
+            <li><b>Does every command do what it says?</b> A command run finds a command that exits 0 while printing an English sentence where JSON was promised.</li>
+            <li>Only the per-command run sees this. The lifecycle would pass right over it.</li>
+          </ul>
+          <ul class="t" style="margin:0;">
+            <li><b>Does the whole cycle work end to end?</b> Ordering, state carried between steps, whether teardown removed what setup made.</li>
+            <li>Only the lifecycle sees this. Every individual command can pass while the cycle fails.</li>
+          </ul>
+        </div>
+        <div class="lab-note nr"><b class="h">Why this is not a unit test suite</b>
+          It runs the real binary against real or emulated providers and judges what came out.
+          An exit-code check would call most of the defects in this lab a pass.</div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Duration</div>
+        <table class="lab-tbl">
+          <thead><tr><th style="width:320px">Section</th><th>Estimated time</th></tr></thead>
+          <tbody>
+            <tr><td>Part 1 &middot; Build and map the surface (missions 1&ndash;2)</td><td>50 minutes</td></tr>
+            <tr><td>Part 2 &middot; Walk the seven stages (missions 3&ndash;6)</td><td>110 minutes</td></tr>
+            <tr><td>Part 3 &middot; Run the bench and read it (missions 7&ndash;8)</td><td>70 minutes</td></tr>
+            <tr><td>Part 4 &middot; Find defects and file them (missions 9&ndash;10)</td><td>60 minutes</td></tr>
+            <tr><td><b>Total</b></td><td><b>4&ndash;5 hours</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Prerequisites</div>
+        <div class="lab-grid">
+          <ul class="t" style="margin:0;">
+            <li>Boot Camp (<code>ocqs-</code>) finished &mdash; you should already know what a cluster blueprint is</li>
+            <li>Go 1.24 or newer in the lab image</li>
+          </ul>
+          <ul class="t" style="margin:0;">
+            <li>Read access to the <code>openCenter-cli</code> repository</li>
+            <li>Nothing else. Every mission runs in <code>emulated</code> mode, which creates no infrastructure and costs nothing.</li>
+          </ul>
+        </div>
+        <div class="lab-note nw"><b class="h">You are testing your own build, not a shared one</b>
+          The binary lives in your lab HOME and nobody else's. That is the point: the question this lab
+          answers is &ldquo;did <i>my</i> change break something&rdquo;, and a shared binary cannot answer it.</div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Lab variables</div>
+        <p class="lab-sub">One environment file, so a learner changes values in exactly one place.</p>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-env">mkdir -p $HOME/cli-deepdive
+printf '%s\n' \
+  'export LAB_CLI_SRC="$HOME/openCenter-cli"' \
+  'export LAB_BENCH_SRC="$HOME/fullopenclitestbench"' \
+  'export OPENCLI_BIN="$HOME/openCenter-cli/bin/opencenter"' \
+  'export LAB_ORG="testbench"' \
+  'export LAB_ENV="emulated"' \
+  &gt; $HOME/cli-deepdive/lab.env
+echo wrote $HOME/cli-deepdive/lab.env</pre>
+        <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-env','ocdd-out-env',this)">&#9654; Run</button>
+        <div class="lab-out" id="ocdd-out-env">$ waiting...</div>
+        <div class="lab-note nr"><b class="h">Every later mission starts with this</b>
+          <code>source $HOME/cli-deepdive/lab.env</code> &mdash; the run buttons below already include it
+          where they need it.</div>
+      </div>
+
+      <!-- ══════════ PART 1 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 1 &middot; Build and map the surface</span>
+        <span>Missions 1&ndash;2</span><span class="b">&#128296; The binary is yours, and you can see all of it</span></div>
+
+      <details class="lab-m" open><summary><span class="lab-num">1</span><span class="lab-t">Build the CLI you are about to attack</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">git</span><span class="lab-pill tool">go</span></span>
+        <span class="lab-s">A test result about somebody else's binary answers nobody's question.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            The bench's stage 2 is <code>build &middot; verify-binary</code>, and it comes before everything
+            else for a reason: a run that tested an unknown build cannot be quoted in a release decision.
+            You will do by hand what the bench does for you later, once, so you know what it is doing.</div>
+
+          <div class="lab-step">Task 1.1 &mdash; Clone into your own lab HOME</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-clone">cd $HOME
+git clone --depth 1 https://github.com/YOUR_ORG/openCenter-cli.git 2&gt;/dev/null || echo "[INFO] already cloned, continuing"
+ls -la $HOME/openCenter-cli | head -20</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-clone','ocdd-out-clone',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-clone">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">Replace YOUR_ORG</b>
+            Point this at the repository you were given. If your instructor pre-seeded the checkout,
+            the <code>|| echo</code> branch fires and you can move on.</div>
+
+          <div class="lab-step">Task 1.2 &mdash; Build it, then ask it who it is</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-build">cd $HOME/openCenter-cli
+go build -o bin/opencenter ./cmd/opencenter
+ls -la bin/opencenter
+bin/opencenter version</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-build','ocdd-out-build',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-build">$ waiting...</div>
+          <p style="margin:6px 0 0;font-size:13px;"><b>Expected:</b> a version string ending in a short commit SHA, e.g. <code>0.0.1-b1907da</code>. Write it down &mdash; every defect you file must carry it.</p>
+
+          <div class="lab-step">Task 1.3 &mdash; Prove the build is not stale</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-verify">cd $HOME/openCenter-cli
+git log -1 --format='source commit: %h  %s'
+bin/opencenter version
+test -x bin/opencenter &amp;&amp; echo "binary is executable"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-verify','ocdd-out-verify',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-verify">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">Gate</b>
+            The SHA in <code>version</code> must match the SHA in <code>git log</code>. If it does not,
+            you are testing a binary built from code you are not reading &mdash; and every finding after
+            this point is worthless.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li><code>bin/opencenter version</code> prints a version whose SHA matches <code>git log -1</code>.</li>
+            <li>You have written that version down.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">2</span><span class="lab-t">Map the whole command surface</span>
+        <span class="lab-meta"><span class="lab-pill time">20 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">80 commands, 7 stages, 4 environments — see all of it at once.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            You cannot test a surface you have not seen. The browser below is not written by hand:
+            it is the test bench's own catalogue, generated from the CLI's help tree, so it is exactly
+            as complete as the binary is.</div>
+
+          <div class="lab-step">Task 2.1 &mdash; Read the surface</div>
+
+          <div id="ocdd-catalog-status" class="lab-note nr" style="margin-top:8px;">Loading the command catalogue&hellip;</div>
+
+          <div id="ocdd-catalog-ui" style="display:none;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0;">
+              <div>
+                <label style="display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#0e7490;margin-bottom:3px;">Environment</label>
+                <select id="ocdd-env" onchange="ocddRenderCatalog()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;min-width:150px;"></select>
+              </div>
+              <div>
+                <label style="display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#0e7490;margin-bottom:3px;">Stage</label>
+                <select id="ocdd-stage" onchange="ocddRenderCatalog()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;min-width:150px;"></select>
+              </div>
+              <div>
+                <label style="display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#0e7490;margin-bottom:3px;">Task group</label>
+                <select id="ocdd-task" onchange="ocddRenderCatalog()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;min-width:150px;"></select>
+              </div>
+              <div style="flex:1;min-width:180px;">
+                <label style="display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#0e7490;margin-bottom:3px;">Search</label>
+                <input id="ocdd-search" oninput="ocddRenderCatalog()" placeholder="backup, secrets, --output json&hellip;" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+              </div>
+              <label style="font-size:12px;display:flex;align-items:center;gap:6px;padding-bottom:7px;white-space:nowrap;">
+                <input type="checkbox" id="ocdd-safe" checked onchange="ocddRenderCatalog()"> hide mutating
+              </label>
+            </div>
+            <div id="ocdd-catalog-count" style="font-size:11.5px;color:#64748b;margin-bottom:6px;"></div>
+            <div id="ocdd-catalog-rows" style="max-height:520px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;background:#fff;"></div>
+          </div>
+
+          <div class="lab-note nw"><b class="h">&ldquo;hide mutating&rdquo; is on by default</b>
+            A mutating command changes state &mdash; <code>cluster deploy</code>, <code>cluster backup restore</code>,
+            <code>cluster destroy</code>. In <code>emulated</code> mode they are safe, but leave the box ticked
+            until mission 5 so you learn the read-only surface first.</div>
+
+          <div class="lab-step">Task 2.2 &mdash; Compare the tree the binary reports with the catalogue</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-tree">cd $HOME/openCenter-cli
+bin/opencenter --help
+echo "---- cluster ----"
+bin/opencenter cluster --help
+echo "---- secrets ----"
+bin/opencenter secrets --help</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-tree','ocdd-out-tree',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-tree">$ waiting...</div>
+
+          <div class="lab-note nr"><b class="h">First real exercise</b>
+            Does the binary list a command the catalogue does not have, or vice versa? Either direction is
+            a finding &mdash; one means the catalogue is stale, the other means a command shipped
+            undocumented. Note which it is; you will file it in mission 10.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You can name the seven stages in order without looking.</li>
+            <li>You have counted the commands in one task group and matched it against <code>--help</code>.</li></ul></div>
+        </div>
+      </details>
+
+      <!-- ══════════ PART 2 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 2 &middot; Walk the seven stages</span>
+        <span>Missions 3&ndash;6</span><span class="b">&#129517; init &rarr; configure &rarr; validate &rarr; generate &rarr; deploy &rarr; operate &rarr; teardown</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">3</span><span class="lab-t">init and configure</span>
+        <span class="lab-meta"><span class="lab-pill time">35 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Make a cluster definition, then bend every setting it has.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            <code>init</code> and <code>configure</code> are ~24 of the 80 commands and they run entirely
+            offline. Everything downstream reads what they wrote, so a defect here is a defect everywhere.</div>
+
+          <div class="lab-step">Task 3.1 &mdash; Create the bench's own fixture cluster</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-init">cd $HOME/openCenter-cli
+bin/opencenter cluster init tb-kind --org testbench --type kind --no-keygen --no-sops-keygen
+bin/opencenter cluster list
+bin/opencenter cluster active</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-init','ocdd-out-init',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-init">$ waiting...</div>
+          <p style="margin:6px 0 0;font-size:13px;"><b>Expected:</b> <code>cluster list</code> shows <code>testbench/tb-kind</code>, and <code>cluster active</code> names it <i>and</i> says where that selection came from.</p>
+
+          <div class="lab-step">Task 3.2 &mdash; Read the settings surface</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-settings">cd $HOME/openCenter-cli
+bin/opencenter settings list
+bin/opencenter settings get --help
+bin/opencenter cluster show testbench/tb-kind</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-settings','ocdd-out-settings',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-settings">$ waiting...</div>
+
+          <div class="lab-step">Task 3.3 &mdash; The first adversarial probe: ask for a cluster that is not there</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-missing">cd $HOME/openCenter-cli
+bin/opencenter cluster show testbench/does-not-exist
+echo "exit code was: $?"
+bin/opencenter cluster frobnicate
+echo "exit code was: $?"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-missing','ocdd-out-missing',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-missing">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">Read the exit codes, not the words</b>
+            A missing cluster must exit non-zero. An unknown subcommand must exit non-zero.
+            Both of these have been defects in this CLI before &mdash; <code>FINDINGS.md</code> items 2 and 3.
+            If either prints an error and still exits 0, you have found one. File it in mission 10.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A fixture cluster exists and <code>cluster active</code> explains its own selection source.</li>
+            <li>You have recorded the exit code of a missing cluster and an unknown subcommand.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">4</span><span class="lab-t">validate and generate</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Turn a definition into manifests — and check --render-only really is read-only.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            Generation is where a definition becomes Terraform and Kubernetes manifests. A flag that
+            claims to preview without writing, but writes, is the kind of defect that only shows up when
+            somebody runs it against production by mistake.</div>
+
+          <div class="lab-step">Task 4.1 &mdash; Validate, then doctor</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-validate">cd $HOME/openCenter-cli
+bin/opencenter cluster validate testbench/tb-kind
+bin/opencenter cluster doctor</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-validate','ocdd-out-validate',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-validate">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">Known defect 5</b>
+            <code>cluster doctor</code> once reported a broken tool as OK. Break one on purpose &mdash;
+            point <code>PATH</code> somewhere without <code>kubectl</code> &mdash; and see whether doctor notices.</div>
+
+          <div class="lab-step">Task 4.2 &mdash; Prove --render-only writes nothing</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-render">cd $HOME/openCenter-cli
+BEFORE=$(ls -R $HOME/.config/opencenter 2&gt;/dev/null | grep -c .)
+bin/opencenter cluster generate testbench/tb-kind --render-only
+AFTER=$(ls -R $HOME/.config/opencenter 2&gt;/dev/null | grep -c .)
+echo "entries before: $BEFORE   after: $AFTER"
+test "$BEFORE" = "$AFTER" &amp;&amp; echo "PASS render-only wrote nothing" || echo "FAIL render-only had side effects"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-render','ocdd-out-render',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-render">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">This one is live</b>
+            The requirements audit records <code>cluster generate --render-only has side effects</code> as
+            an open finding seen 29 times. If your run prints FAIL, you have reproduced a known live
+            defect &mdash; file it with your build's version so it can be tracked against a fix.</div>
+
+          <div class="lab-step">Task 4.3 &mdash; Generate for real, then look at what appeared</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-generate">cd $HOME/openCenter-cli
+bin/opencenter cluster generate testbench/tb-kind
+ls -R $HOME/.config/opencenter/clusters/gitops 2&gt;/dev/null | head -40</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-generate','ocdd-out-generate',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-generate">$ waiting...</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have a PASS or a FAIL for <code>--render-only</code>, with the counts that prove it.</li>
+            <li>Generated manifests exist and you can name three files it made.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">5</span><span class="lab-t">secrets, backups and the operate surface</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">39 commands live here, and two of the nastiest known defects.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            <code>operate</code> is half the command surface. It is also where a command is most likely
+            to report success about work it did not do, because there is usually nothing forcing it to
+            look at the result.</div>
+
+          <div class="lab-step">Task 5.1 &mdash; Does --output json actually produce JSON?</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-json">cd $HOME/openCenter-cli
+bin/opencenter cluster backup list --output json
+echo "exit code was: $?"
+echo "--- now ask whether that was really JSON ---"
+bin/opencenter cluster backup list --output json | grep -q '^[[{]' &amp;&amp; echo "PASS looks like JSON" || echo "FAIL not JSON"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-json','ocdd-out-json',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-json">$ waiting...</div>
+          <div class="lab-note nx"><b class="h">The defect that defines this lab</b>
+            This command exits 0 while printing an English sentence. An exit-code check calls it a pass.
+            <i>That</i> is why the bench parses the output instead. Any command with an
+            <code>--output json</code> flag deserves the same treatment &mdash; go find the others.</div>
+
+          <div class="lab-step">Task 5.2 &mdash; Does secrets encrypt encrypt anything?</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-secrets">cd $HOME/openCenter-cli
+bin/opencenter secrets --help
+bin/opencenter secrets status 2&gt;/dev/null || echo "[INFO] no secrets configured yet"
+bin/opencenter secrets encrypt
+echo "exit code was: $?"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-secrets','ocdd-out-secrets',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-secrets">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">Known defect 6</b>
+            <code>secrets encrypt</code> once reported success after encrypting nothing. Ask it to
+            encrypt when there is nothing to encrypt and read what it claims.</div>
+
+          <div class="lab-step">Task 5.3 &mdash; Sweep the read-only operate surface</div>
+          <p style="margin:6px 0 0;font-size:13px;">Go back to the catalogue in mission 2, set <b>Stage</b> to <code>operate</code>, leave <b>hide mutating</b> ticked, and work down the list. Each row has its own Run button.</p>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have a PASS/FAIL for <code>--output json</code> on at least three commands that offer it.</li>
+            <li>You have run every non-mutating <code>operate</code> command at least once.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">6</span><span class="lab-t">teardown, and proving nothing was left behind</span>
+        <span class="lab-meta"><span class="lab-pill time">15 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">The phase that catches what every other phase misses.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            &ldquo;It deployed&rdquo; is easy to check. &ldquo;It removed everything it made&rdquo; is not,
+            and it is where the bench found a container still serving on <code>0.0.0.0:3001</code> ten
+            minutes after a run reported <i>nothing left behind</i>.</div>
+
+          <div class="lab-step">Task 6.1 &mdash; Take stock before you destroy</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-before">cd $HOME/openCenter-cli
+echo "--- clusters ---"; bin/opencenter cluster list
+echo "--- config tree ---"; ls -R $HOME/.config/opencenter 2&gt;/dev/null | head -30</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-before','ocdd-out-before',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-before">$ waiting...</div>
+
+          <div class="lab-step">Task 6.2 &mdash; Destroy, then verify rather than trust</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-destroy">cd $HOME/openCenter-cli
+bin/opencenter cluster destroy testbench/tb-kind --yes 2&gt;/dev/null || echo "[INFO] destroy needs confirmation or the cluster was never deployed"
+echo "--- what survived ---"
+bin/opencenter cluster list
+ls -R $HOME/.config/opencenter 2&gt;/dev/null | head -30</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-destroy','ocdd-out-destroy',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-destroy">$ waiting...</div>
+
+          <div class="lab-note nr"><b class="h">The question to ask</b>
+            Compare the two trees. Anything present after that was not present before the lab started
+            is a cleanup defect &mdash; and it has its own category on the filing form.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have the before and after listings side by side.</li>
+            <li>You can say, with evidence, whether teardown removed everything setup made.</li></ul></div>
+        </div>
+      </details>
+
+      <!-- ══════════ PART 3 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 3 &middot; Run the bench and read it</span>
+        <span>Missions 7&ndash;8</span><span class="b">&#128202; Let the harness ask all 80 questions at once</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">7</span><span class="lab-t">Run the test bench against your build</span>
+        <span class="lab-meta"><span class="lab-pill time">40 min</span><span class="lab-pill tool">bench</span><span class="lab-pill tool">go</span></span>
+        <span class="lab-s">Everything you did by hand, done exhaustively, in emulated mode.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            You have probed maybe a dozen commands. The bench probes all of them across four
+            environments and judges each against what the documentation promises. Its value is not
+            speed &mdash; it is that it never gets bored and stops checking.</div>
+
+          <div class="lab-step">Task 7.1 &mdash; Build the bench</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-benchbuild">cd $HOME
+git clone --depth 1 https://github.com/YOUR_ORG/fullopenclitestbench.git 2&gt;/dev/null || echo "[INFO] already cloned"
+cd $HOME/fullopenclitestbench
+go build -o bin/bench ./cmd/bench
+go build -o bin/opencenter-e2e ./cmd/opencenter-e2e
+ls -la bin/</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-benchbuild','ocdd-out-benchbuild',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-benchbuild">$ waiting...</div>
+
+          <div class="lab-step">Task 7.2 &mdash; The bench's own tests, first</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-benchtest">cd $HOME/fullopenclitestbench
+gofmt -l .
+go vet ./...
+go test ./... 2&gt;&amp;1 | tail -25</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-benchtest','ocdd-out-benchtest',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-benchtest">$ waiting...</div>
+          <div class="lab-note nr"><b class="h">A harness you have not tested is not evidence</b>
+            This is the bench's <code>self-test</code> job. If it is red, no result it produces about the
+            CLI can be trusted &mdash; and the finding belongs in the <code>Test Bench defect</code>
+            category, not <code>Product defect</code>.</div>
+
+          <div class="lab-step">Task 7.3 &mdash; Run the command bench, emulated</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-benchrun">cd $HOME/fullopenclitestbench
+bin/bench run full --source $HOME/openCenter-cli --environment emulated 2&gt;&amp;1 | tail -40</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-benchrun','ocdd-out-benchrun',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-benchrun">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">emulated creates nothing</b>
+            It is the default for a reason. <code>kind</code> and <code>real</code> create resources and
+            need approvals this lab does not grant &mdash; a shared training box is not the place to
+            stand up clusters.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li><code>go test ./...</code> is green, or you have classified why it is not.</li>
+            <li>A bench run has finished and printed a verdict.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">8</span><span class="lab-t">Read the evidence</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">grep</span></span>
+        <span class="lab-s">Five verdicts, and why two of them are not failures.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            A colour is not an answer. The run leaves report.json, report.md, report.html, a CSV and
+            JUnit XML, plus its whole workspace. Learning to read those is what separates
+            &ldquo;the build is red&rdquo; from &ldquo;this command, on this provider, does this instead of that&rdquo;.</div>
+
+          <div class="lab-step">Task 8.1 &mdash; The five verdicts</div>
+          <table class="lab-tbl">
+            <thead><tr><th style="width:150px">Verdict</th><th style="width:60px">Exit</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><b>PASS</b></td><td><code>0</code></td><td>Everything asked, everything answered.</td></tr>
+              <tr><td><b>WARNING</b></td><td><code>0</code></td><td>Something non-blocking, and named.</td></tr>
+              <tr><td><b>FAIL</b></td><td><code>2</code></td><td>A phase or command did not do what it says.</td></tr>
+              <tr><td><b>INCONCLUSIVE</b></td><td><code>3</code></td><td>Blocked by the environment. <b>Not a verdict about the CLI</b> &mdash; a port conflict on your laptop is never an openCenter defect.</td></tr>
+              <tr><td><b>SIMULATED</b></td><td><code>4</code></td><td>A fake provider answered. Cannot be read as a pass.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="lab-step">Task 8.2 &mdash; Find your run and read its verdict</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-report">cd $HOME/fullopenclitestbench
+ls -t artifacts/runs 2&gt;/dev/null | head -5
+RUN=$(ls -t artifacts/runs 2&gt;/dev/null | head -1)
+echo "latest run: $RUN"
+grep -o '"verdict":"[A-Z]*"' artifacts/runs/$RUN/reports/report.json 2&gt;/dev/null | head -5
+echo "--- findings ---"
+grep -o '"command":"[^"]*"' artifacts/runs/$RUN/reports/report.json 2&gt;/dev/null | head -20</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-report','ocdd-out-report',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-report">$ waiting...</div>
+
+          <div class="lab-step">Task 8.3 &mdash; Whose fault is it?</div>
+          <p style="margin:6px 0 0;font-size:13px;">Every finding is classified, and the classification is a closed set rather than free text &mdash; because a release gate that cannot tell a provider outage from a product defect will either block good builds or ship broken ones.</p>
+          <div class="lab-grid">
+            <ul class="t" style="margin:0;">
+              <li><b>Product defect</b> &mdash; the CLI is wrong</li>
+              <li><b>Regression</b> &mdash; it used to be right</li>
+              <li><b>Provider issue</b> &mdash; the far end failed</li>
+              <li><b>Environment issue</b> &mdash; your box failed</li>
+              <li><b>Missing prerequisite</b> &mdash; a tool was absent</li>
+            </ul>
+            <ul class="t" style="margin:0;">
+              <li><b>Invalid configuration</b> &mdash; the input was wrong</li>
+              <li><b>Expected injected failure</b> &mdash; the test caused it on purpose</li>
+              <li><b>Test Bench defect</b> &mdash; the harness is wrong</li>
+              <li><b>Cleanup defect</b> &mdash; something survived teardown</li>
+            </ul>
+          </div>
+          <div class="lab-note nr"><b class="h">Only the first two are openCenter's</b>
+            The rest sit below a divider in the report so they cannot crowd out the ones that block a release.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You can state your run's verdict and its exit code.</li>
+            <li>You have classified every finding it produced into one of the nine categories.</li></ul></div>
+        </div>
+      </details>
+
+      <!-- ══════════ PART 4 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 4 &middot; Find defects and file them</span>
+        <span>Missions 9&ndash;10</span><span class="b">&#128027; The graded part</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">9</span><span class="lab-t">Rediscover the six known defects</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Six real bugs, already found and fixed once. Can you find them again?</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            These are not invented exercises. Every one was found by this bench against a real build and
+            written up in <code>FINDINGS.md</code>. If your build has regressed on any of them, that is a
+            <code>Regression</code>, which is the most valuable thing you can file.</div>
+
+          <table class="lab-tbl">
+            <thead><tr><th style="width:36px">#</th><th style="width:300px">The claim that was false</th><th>How it was found</th></tr></thead>
+            <tbody>
+              <tr><td><b>1</b></td><td><code>cluster sync openstack</code> wrote a configuration the CLI could not read</td><td>Write it, then read it back with the same binary.</td></tr>
+              <tr><td><b>2</b></td><td>A missing cluster ignored its documented exit code</td><td>Ask for a cluster that is not there; read <code>$?</code>, not the message.</td></tr>
+              <tr><td><b>3</b></td><td>An unknown subcommand exited 0</td><td>Invent a subcommand. Read <code>$?</code>.</td></tr>
+              <tr><td><b>4</b></td><td>An unsupported provider was accepted and silently replaced</td><td><code>init --type nonsense</code>, then read back what <code>--type</code> actually became.</td></tr>
+              <tr><td><b>5</b></td><td><code>cluster doctor</code> reported a broken tool as OK</td><td>Break a tool on purpose, then run doctor.</td></tr>
+              <tr><td><b>6</b></td><td><code>secrets encrypt</code> reported success after encrypting nothing</td><td>Encrypt when there is nothing to encrypt; check for output, not exit code.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="lab-step">Task 9.1 &mdash; Probe 4: does an unsupported provider get silently replaced?</div>
+<pre class="ocdd-cmd lab-pre" id="ocdd-cmd-provider">cd $HOME/openCenter-cli
+bin/opencenter cluster init tb-bogus --org testbench --type nonsense --no-keygen --no-sops-keygen
+echo "exit code was: $?"
+echo "--- what did --type actually become? ---"
+bin/opencenter cluster show testbench/tb-bogus 2&gt;/dev/null | grep -i type || echo "(cluster was not created)"</pre>
+          <button class="lab-run-btn" onclick="ocddRun('ocdd-cmd-provider','ocdd-out-provider',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocdd-out-provider">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">The pattern behind all six</b>
+            Every one is the same shape: <b>the command reported success about work it did not do.</b>
+            That is the single most useful thing to look for, and it is invisible to any check that only
+            reads an exit code.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have run a probe for each of the six and recorded still-fixed or regressed.</li>
+            <li>Every regression you found is filed in mission 10.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">10</span><span class="lab-t">File what you found</span>
+        <span class="lab-meta"><span class="lab-pill time">30 min</span><span class="lab-pill tool">report</span></span>
+        <span class="lab-s">A finding names its command and how to reproduce it. A count is not an answer.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why the form has these fields and not others</b>
+            They are the test bench's own <code>Finding</code> structure. Filing in this shape means your
+            report merges with <code>report.json</code> instead of becoming a second bug list somebody has
+            to reconcile by hand. Your instructor exports the cohort's findings straight from the
+            training log.</div>
+
+          <div class="lab-card" style="background:#fff;">
+            <div class="lab-h">Report a CLI defect</div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+              <div>
+                <label class="ocdd-lbl">Command <span style="color:#b91c1c;">*</span></label>
+                <input class="ocdd-in" id="ocdd-f-command" placeholder="opencenter cluster backup list --output json">
+              </div>
+              <div>
+                <label class="ocdd-lbl">Environment</label>
+                <select class="ocdd-in" id="ocdd-f-environment">
+                  <option value="emulated" selected>emulated</option>
+                  <option value="local">local</option>
+                  <option value="kind">kind</option>
+                  <option value="real">real</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="ocdd-lbl">What you expected <span style="color:#b91c1c;">*</span></label>
+            <textarea class="ocdd-in" id="ocdd-f-expected" rows="2" placeholder="Machine-readable JSON on stdout, per the --output flag's documentation."></textarea>
+
+            <label class="ocdd-lbl">What actually happened <span style="color:#b91c1c;">*</span></label>
+            <textarea class="ocdd-in" id="ocdd-f-actual" rows="2" placeholder="Exit code 0 and the English sentence 'No backups found.' — not parseable as JSON."></textarea>
+
+            <label class="ocdd-lbl">Cause, if you know it</label>
+            <textarea class="ocdd-in" id="ocdd-f-cause" rows="2" placeholder="The empty-result path prints a human message before the encoder runs."></textarea>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label class="ocdd-lbl">Category</label>
+                <select class="ocdd-in" id="ocdd-f-category">
+                  <option>Product defect</option>
+                  <option>Regression</option>
+                  <option>Provider issue</option>
+                  <option>Environment issue</option>
+                  <option>Missing prerequisite</option>
+                  <option>Invalid configuration</option>
+                  <option>Expected injected failure</option>
+                  <option>Test Bench defect</option>
+                  <option>Cleanup defect</option>
+                </select>
+              </div>
+              <div>
+                <label class="ocdd-lbl">CLI version <span style="font-weight:400;color:#64748b;">(from mission 1)</span></label>
+                <input class="ocdd-in" id="ocdd-f-version" placeholder="0.0.1-b1907da">
+              </div>
+            </div>
+
+            <label class="ocdd-lbl">How to reproduce it</label>
+            <input class="ocdd-in" id="ocdd-f-reproduce" placeholder="bin/bench run full --source ~/openCenter-cli --environment emulated">
+
+            <label class="ocdd-lbl">Summary <span style="color:#b91c1c;">*</span> <span style="font-weight:400;color:#64748b;">(5&ndash;2000 characters)</span></label>
+            <textarea class="ocdd-in" id="ocdd-f-message" rows="2" placeholder="cluster backup list --output json exits 0 while printing prose, so any caller parsing it breaks."></textarea>
+
+            <label style="font-size:12.5px;display:flex;align-items:center;gap:7px;margin-top:9px;">
+              <input type="checkbox" id="ocdd-f-regression">
+              <span>This is a <b>regression</b> &mdash; it worked in an earlier build</span>
+            </label>
+
+            <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
+              <button class="lab-run-btn" style="background:#0e7490;" onclick="ocddFileDefect(this)">&#128027; File this defect</button>
+              <span id="ocdd-f-status" style="font-size:12px;"></span>
+            </div>
+
+            <div class="lab-note nw" style="margin-top:12px;"><b class="h">Credentials are stripped on the way in</b>
+              Anything shaped like <code>password=</code>, <code>token:</code> or
+              <code>application_credential_secret=</code> is redacted before the report is stored, and again
+              when it is exported. Paste real terminal output without thinking about it.</div>
+          </div>
+
+          <div class="lab-step">Your cohort's findings</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <button class="lab-run-btn" style="background:#475569;" onclick="ocddLoadDefects(this)">&#8635; Refresh</button>
+            <span style="font-size:11.5px;color:#64748b;">Everyone in your cohort files into the same list. Your instructor exports it from the training log.</span>
+          </div>
+          <div id="ocdd-defect-list" style="border:1px solid #e2e8f0;border-radius:8px;background:#fff;padding:4px;max-height:340px;overflow-y:auto;">
+            <div style="padding:12px;font-size:12.5px;color:#64748b;">Press Refresh to load.</div>
+          </div>
+
+          <div class="lab-note nc"><b class="h">Lab complete when</b>
+            <ul><li>Every probe you ran has a recorded outcome, not a memory of one.</li>
+            <li>At least one defect is filed with a command, an expected, an actual and a reproduction.</li>
+            <li>Every finding is classified &mdash; and you can defend why it is a product defect rather than an environment one.</li></ul></div>
+        </div>
+      </details>
+
+    </div>
+    </div>
+  </div>
+
+  <style>
+    /* Scoped to this band. The .lab-* system covers layout and notes but has no
+       form controls, no output terminal and no catalogue table - those are
+       specific to the deep dive, so they are defined here rather than pushed
+       into the shared system where nothing else would use them. */
+    #ocdd-outer-wrap .ocdd-lbl {
+      display:block; font-size:10px; font-weight:800; letter-spacing:1px;
+      text-transform:uppercase; color:#0e7490; margin:10px 0 3px;
+    }
+    #ocdd-outer-wrap .ocdd-in {
+      width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;
+      font-size:12.5px; font-family:inherit; background:#fff; color:#0f172a;
+    }
+    #ocdd-outer-wrap textarea.ocdd-in { resize:vertical; }
+    #ocdd-outer-wrap .lab-run-btn {
+      background:#0891b2; color:#fff; border:none; border-radius:5px;
+      padding:6px 14px; font-size:11.5px; font-weight:700; cursor:pointer; margin-top:6px;
+    }
+    #ocdd-outer-wrap .lab-run-btn:hover { filter:brightness(.92); }
+    #ocdd-outer-wrap .lab-run-btn:disabled { opacity:.55; cursor:default; }
+    #ocdd-outer-wrap .lab-out {
+      background:#020817; border:1px solid #334155; border-radius:6px;
+      padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      font-size:11px; color:#00ff41; white-space:pre-wrap; word-break:break-all;
+      max-height:260px; overflow-y:auto; margin-top:6px;
+    }
+    #ocdd-outer-wrap .ocdd-row {
+      display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto;
+      gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid #f1f5f9;
+    }
+    #ocdd-outer-wrap .ocdd-row:last-child { border-bottom:none; }
+    #ocdd-outer-wrap .ocdd-row code { font-size:11.5px; color:#0e7490; font-weight:700; }
+    #ocdd-outer-wrap .ocdd-row .d { font-size:11.5px; color:#475569; }
+    #ocdd-outer-wrap .ocdd-tag {
+      display:inline-block; font-size:9px; font-weight:800; letter-spacing:.6px;
+      text-transform:uppercase; padding:2px 7px; border-radius:999px; margin-right:4px;
+    }
+    #ocdd-outer-wrap .ocdd-tag.mut { background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
+    #ocdd-outer-wrap .ocdd-tag.grp { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; }
+    #ocdd-outer-wrap .ocdd-tag.stg { background:#ecfeff; color:#0e7490; border:1px solid #a5f3fc; }
+    #ocdd-outer-wrap .ocdd-card {
+      border:1px solid #e2e8f0; border-left:3px solid #0891b2; border-radius:0 7px 7px 0;
+      padding:9px 12px; margin:6px; background:#fff;
+    }
+  </style>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* ── Running a command block ──────────────────────────────────────────
+       Same transport as every other band: EventSource is wrapped in
+       _oc_lab_prelude.html to POST with the lab CSRF header, and
+       ocLabCommandId() resolves the block's id (now including .ocdd-cmd) so
+       the server-side allowlist sees a real command id. */
+    window.ocddRun = function (cmdId, outId, btn) {
+      var cmdEl = document.getElementById(cmdId);
+      var out = document.getElementById(outId);
+      if (!cmdEl || !out) return;
+      var cmd = (cmdEl.textContent || '').trim();
+      if (!cmd) return;
+      var label = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Running...'; }
+      out.textContent = '$ ' + cmd.split('\n')[0] + '\n';
+      var es = new EventSource('/api/stream/run-cmd?cmd=' + encodeURIComponent(cmd));
+      es.onmessage = function (e) {
+        out.textContent += e.data + '\n';
+        out.scrollTop = out.scrollHeight;
+        if (e.data.indexOf('[EXIT') === 0 || e.data.indexOf('[ERROR]') === 0) {
+          es.close();
+          if (btn) { btn.disabled = false; btn.textContent = label; }
+        }
+      };
+      es.onerror = function () {
+        es.close();
+        if (btn) { btn.disabled = false; btn.textContent = label; }
+      };
+    };
+
+    /* ── The command catalogue ────────────────────────────────────────────
+       Rendered from the bench's commands.json rather than written by hand, so
+       it cannot drift from the binary. Not fetched until the band is opened:
+       it is 80 commands x 4 environments and nobody who never opens this lab
+       should pay for it. */
+    var catalog = null;
+    var loading = false;
+
+    function el(id) { return document.getElementById(id); }
+
+    function fillSelect(select, values, allLabel) {
+      if (!select) return;
+      var current = select.value;
+      select.innerHTML = '';
+      var opt = document.createElement('option');
+      opt.value = ''; opt.textContent = allLabel;
+      select.appendChild(opt);
+      values.forEach(function (value) {
+        var o = document.createElement('option');
+        o.value = value; o.textContent = value;
+        select.appendChild(o);
+      });
+      if (current) select.value = current;
+    }
+
+    function currentEnvironment() {
+      if (!catalog || !catalog.environments.length) return null;
+      var wanted = el('ocdd-env') ? el('ocdd-env').value : '';
+      for (var i = 0; i < catalog.environments.length; i++) {
+        if (catalog.environments[i].id === wanted) return catalog.environments[i];
+      }
+      return catalog.environments[0];
+    }
+
+    window.ocddRenderCatalog = function () {
+      var env = currentEnvironment();
+      var rows = el('ocdd-catalog-rows');
+      var count = el('ocdd-catalog-count');
+      if (!env || !rows) return;
+
+      var stage = el('ocdd-stage') ? el('ocdd-stage').value : '';
+      var task = el('ocdd-task') ? el('ocdd-task').value : '';
+      var needle = (el('ocdd-search') ? el('ocdd-search').value : '').trim().toLowerCase();
+      var hideMutating = el('ocdd-safe') ? el('ocdd-safe').checked : true;
+
+      var tasks = {};
+      env.commands.forEach(function (c) { if (c.task) tasks[c.task] = 1; });
+      fillSelect(el('ocdd-task'), Object.keys(tasks).sort(), 'all groups');
+
+      var shown = env.commands.filter(function (c) {
+        if (stage && c.stage !== stage) return false;
+        if (task && c.task !== task) return false;
+        if (hideMutating && c.mutating) return false;
+        if (needle) {
+          var hay = [c.id, c.short, c.usage, c.ready].join(' ').toLowerCase();
+          if (hay.indexOf(needle) === -1) return false;
+        }
+        return true;
+      });
+
+      var hiddenMutating = env.commands.filter(function (c) { return c.mutating; }).length;
+      count.textContent = shown.length + ' of ' + env.commands.length + ' commands in ' +
+        env.name + (hideMutating ? '  ·  ' + hiddenMutating + ' mutating hidden' : '');
+
+      if (!shown.length) {
+        rows.innerHTML = '<div style="padding:14px;font-size:12.5px;color:#64748b;">Nothing matches those filters.</div>';
+        return;
+      }
+
+      rows.innerHTML = '';
+      shown.forEach(function (c, index) {
+        var row = document.createElement('div');
+        row.className = 'ocdd-row';
+
+        var left = document.createElement('div');
+        var code = document.createElement('code');
+        code.textContent = 'opencenter ' + c.id;
+        left.appendChild(code);
+        var tags = document.createElement('div');
+        tags.style.marginTop = '3px';
+        if (c.stage) tags.innerHTML += '<span class="ocdd-tag stg">' + c.stage + '</span>';
+        if (c.is_group) tags.innerHTML += '<span class="ocdd-tag grp">group</span>';
+        if (c.mutating) tags.innerHTML += '<span class="ocdd-tag mut">mutating</span>';
+        left.appendChild(tags);
+        row.appendChild(left);
+
+        var mid = document.createElement('div');
+        mid.className = 'd';
+        mid.textContent = c.short || '';
+        if (c.usage) {
+          var usage = document.createElement('div');
+          usage.style.cssText = 'font-size:10.5px;color:#94a3b8;margin-top:2px;font-family:ui-monospace,monospace;';
+          usage.textContent = c.usage;
+          mid.appendChild(usage);
+        }
+        if (c.needs && c.needs.length) {
+          var needs = document.createElement('div');
+          needs.style.cssText = 'font-size:10.5px;color:#b45309;margin-top:2px;';
+          needs.textContent = 'needs: ' + c.needs.join(', ');
+          mid.appendChild(needs);
+        }
+        row.appendChild(mid);
+
+        var right = document.createElement('div');
+        if (c.ready) {
+          // Each row gets its own command block and output pane. The id is
+          // prefixed and index-suffixed because ids must be unique across the
+          // whole rendered page, not just this band.
+          var blockId = 'ocdd-cmd-cat-' + index;
+          var outId = 'ocdd-out-cat-' + index;
+          var block = document.createElement('pre');
+          block.className = 'ocdd-cmd';
+          block.id = blockId;
+          block.style.display = 'none';
+          block.textContent = 'cd $HOME/openCenter-cli\nbin/opencenter ' + c.ready;
+          right.appendChild(block);
+
+          var run = document.createElement('button');
+          run.className = 'lab-run-btn';
+          run.style.marginTop = '0';
+          run.textContent = '▶ Run';
+          run.onclick = function () {
+            var pane = document.getElementById(outId);
+            if (!pane) {
+              pane = document.createElement('div');
+              pane.className = 'lab-out';
+              pane.id = outId;
+              row.parentNode.insertBefore(pane, row.nextSibling);
+            }
+            window.ocddRun(blockId, outId, run);
+          };
+          right.appendChild(run);
+        }
+        row.appendChild(right);
+        rows.appendChild(row);
+      });
+    };
+
+    function loadCatalog() {
+      if (catalog || loading) return;
+      loading = true;
+      fetch('/api/opencenter/cli-catalog')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          loading = false;
+          var status = el('ocdd-catalog-status');
+          if (!d || !d.ok) throw new Error('catalogue unavailable');
+          if (!d.configured) {
+            status.className = 'lab-note nw';
+            status.innerHTML = '<b class="h">The command catalogue is not installed</b>' +
+              (d.hint || '') +
+              ' Until then, missions 3–6 still work — the catalogue browser is a reference, not a gate.';
+            return;
+          }
+          catalog = d;
+          status.style.display = 'none';
+          el('ocdd-catalog-ui').style.display = 'block';
+
+          fillSelect(el('ocdd-stage'), d.stage_order || [], 'all stages');
+          var envSelect = el('ocdd-env');
+          envSelect.innerHTML = '';
+          d.environments.forEach(function (env) {
+            var o = document.createElement('option');
+            o.value = env.id;
+            o.textContent = env.name + ' (' + env.commands.length + ')';
+            envSelect.appendChild(o);
+          });
+          window.ocddRenderCatalog();
+        })
+        .catch(function () {
+          loading = false;
+          var status = el('ocdd-catalog-status');
+          if (status) {
+            status.className = 'lab-note nx';
+            status.innerHTML = '<b class="h">Could not load the catalogue</b>' +
+              'The lab session may have expired — reload the page and sign in again.';
+          }
+        });
+    }
+
+    // Load on first open rather than on page load.
+    var toggle = document.getElementById('ocdd-inline-toggle');
+    if (toggle) toggle.addEventListener('click', function () { setTimeout(loadCatalog, 0); });
+
+    /* ── Filing a defect ──────────────────────────────────────────────────
+       Posts through the same /api/opencenter/lab-feedback the other bands use,
+       with kind "cli_defect" and the bench's Finding fields, so it lands in the
+       cohort review and the training-log export with everything else. */
+    function value(id) {
+      var node = document.getElementById(id);
+      return node ? String(node.value || '').trim() : '';
+    }
+
+    window.ocddFileDefect = function (btn) {
+      var status = document.getElementById('ocdd-f-status');
+      var payload = {
+        kind: 'cli_defect',
+        stage: 'CLI Deep Dive',
+        message: value('ocdd-f-message'),
+        command: value('ocdd-f-command'),
+        environment: value('ocdd-f-environment'),
+        expected: value('ocdd-f-expected'),
+        actual: value('ocdd-f-actual'),
+        cause: value('ocdd-f-cause'),
+        category: value('ocdd-f-category'),
+        reproduce: value('ocdd-f-reproduce'),
+        cli_version: value('ocdd-f-version'),
+        regression: !!document.getElementById('ocdd-f-regression').checked
+      };
+      if (btn) btn.disabled = true;
+      status.textContent = 'Filing…';
+      status.style.color = '#64748b';
+
+      // window.fetch is wrapped in _oc_lab_prelude.html: it attaches the lab
+      // CSRF header to every protected /api/opencenter/* call, so a plain
+      // fetch is all this needs.
+      fetch('/api/opencenter/lab-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (btn) btn.disabled = false;
+          if (!d || !d.ok) {
+            status.textContent = (d && d.error) || 'could not file that';
+            status.style.color = '#dc2626';
+            return;
+          }
+          status.textContent = '✓ Filed. It is in your cohort list below.';
+          status.style.color = '#15803d';
+          ['ocdd-f-command', 'ocdd-f-expected', 'ocdd-f-actual', 'ocdd-f-cause',
+           'ocdd-f-reproduce', 'ocdd-f-message'].forEach(function (id) {
+            var node = document.getElementById(id);
+            if (node) node.value = '';
+          });
+          window.ocddLoadDefects();
+        })
+        .catch(function (error) {
+          if (btn) btn.disabled = false;
+          status.textContent = String((error && error.message) || 'could not file that');
+          status.style.color = '#dc2626';
+        });
+    };
+
+    window.ocddLoadDefects = function (btn) {
+      var list = document.getElementById('ocdd-defect-list');
+      if (!list) return;
+      if (btn) btn.disabled = true;
+      fetch('/api/opencenter/cohort-review')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (btn) btn.disabled = false;
+          var items = ((d && d.feedback) || []).filter(function (f) {
+            return f.kind === 'cli_defect';
+          });
+          if (!items.length) {
+            list.innerHTML = '<div style="padding:12px;font-size:12.5px;color:#64748b;">' +
+              'No defects filed yet. Be the first.</div>';
+            return;
+          }
+          list.innerHTML = '';
+          items.reverse().forEach(function (f) {
+            var card = document.createElement('div');
+            card.className = 'ocdd-card';
+            var head = document.createElement('div');
+            head.innerHTML =
+              '<span class="ocdd-tag stg">' + esc(f.category || 'Product defect') + '</span>' +
+              (f.regression ? '<span class="ocdd-tag mut">regression</span>' : '') +
+              '<span class="ocdd-tag grp">' + esc(f.environment || 'emulated') + '</span>';
+            card.appendChild(head);
+            var cmd = document.createElement('div');
+            cmd.style.cssText = 'font-family:ui-monospace,monospace;font-size:11.5px;color:#0e7490;font-weight:700;margin-top:5px;';
+            cmd.textContent = f.command || '(no command recorded)';
+            card.appendChild(cmd);
+            var body = document.createElement('div');
+            body.style.cssText = 'font-size:12px;color:#334155;margin-top:4px;';
+            body.innerHTML = '<b>Expected:</b> ' + esc(f.expected || '—') +
+              '<br><b>Actual:</b> ' + esc(f.actual || '—');
+            card.appendChild(body);
+            var foot = document.createElement('div');
+            foot.style.cssText = 'font-size:10.5px;color:#94a3b8;margin-top:5px;';
+            foot.textContent = (f.author || 'anonymous') +
+              (f.cli_version ? ' · ' + f.cli_version : '') +
+              (f.created_at ? ' · ' + f.created_at.replace('T', ' ') : '');
+            card.appendChild(foot);
+            list.appendChild(card);
+          });
+        })
+        .catch(function () {
+          if (btn) btn.disabled = false;
+          list.innerHTML = '<div style="padding:12px;font-size:12.5px;color:#dc2626;">' +
+            'Could not load the cohort list.</div>';
+        });
+    };
+
+    function esc(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  })();
+  </script>

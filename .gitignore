@@ -3,15 +3,42 @@ __pycache__/
 .venv/
 venv/
 env/
+.pytest_cache/
 
 # Per-learner lab workspaces and the cohort/feedback state written at runtime.
 labs/
 cache/
 *.log
 
+# Nothing that carries a credential should ever be commitable from a checkout.
+# The lab tells learners to drop OpenRC files, kubeconfigs and SSH keys into
+# their workspace, so the ignore list covers the shapes they arrive in rather
+# than only the ones that happen to end in .key.
 .env
+.env.*
+.envrc
 *.pem
 *.key
+*.p12
+*.pfx
+*.crt
+*.csr
+id_rsa*
+id_ecdsa*
+id_ed25519*
+*.pub
+.ssh/
+secrets/
+*openrc*
+clouds.yaml
+clouds.yml
+kubeconfig
+kubeconfig*.yaml
+*.kubeconfig
+.kube/
+age.key
+*.agekey
+.sops.yaml
 
 .DS_Store
 .idea/

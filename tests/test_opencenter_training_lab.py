@@ -8,11 +8,15 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import sys
 import unittest
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+# app.py lives at the repository root, one level above tests/. Put that on the
+# path explicitly so the suite runs from any working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 LAB_ROOT = tempfile.mkdtemp(prefix="opencenter-five-user-dry-run-")
 os.environ["OPENCENTER_TRAINING_LAB_ROOT"] = LAB_ROOT
@@ -22,7 +26,7 @@ os.environ["OPENCENTER_TRAINING_DEFAULT_COHORT"] = "Five User Dry Run"
 os.environ["FLASK_SECRET_KEY"] = "test-only-opencenter-lab-secret"
 os.environ["WORKFLOW_DASHBOARD_DISABLE_SELF_RESTART"] = "1"
 
-from workflow_dashboard.app import (  # noqa: E402
+from app import (  # noqa: E402
     app,
     _opencenter_inject_kubectl_timeout,
     _opencenter_lab_command_policy,
@@ -547,7 +551,7 @@ class OpenCenterKubectlTimeoutInjection(unittest.TestCase):
     def test_the_actual_transcript_command_gets_all_three_flags(self):
         cmd = (
             "export KUBECONFIG=$HOME/.config/opencenter/clusters/gitops/"
-            "dzoanorg/infrastructure/clusters/cluster1/kubeconfig.yaml\n"
+            "demoorg/infrastructure/clusters/cluster1/kubeconfig.yaml\n"
             "kubectl get nodes\n"
             "kubectl get kustomizations -n flux-system\n"
             "kubectl get helmreleases -A"
@@ -739,6 +743,290 @@ class OpenCenterLearnerBuiltCliOnPath(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("student-build", result.stdout)
+
+
+class OpenCenterExportBundleCarriesNoCredentials(unittest.TestCase):
+    """The bundle labels itself credentials_included: false, so that has to be
+    true for every file shape, not just YAML. Before this was fixed only
+    .yaml/.yml went through the scrubber and everything else - a .txt holding
+    OS_PASSWORD=, a generated id_ed25519, a PEM under a .bin name - was written
+    into the zip verbatim under a header asserting it was safe to share."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True)
+
+    def test_keys_are_dropped_and_secrets_redacted_in_every_file_shape(self):
+        with app.test_client() as client:
+            client.post(
+                "/api/opencenter/training-login",
+                json={"name": "Exporter", "role": "Student"},
+            )
+            token = client.get("/api/opencenter/lab-session").get_json()["csrf"]
+            home = _opencenter_lab_context(create=False)["home"]
+
+            org, cluster = "exportorg", "exportcluster"
+            blueprint = (
+                home / ".config" / "opencenter" / "clusters" / "blueprints" / org / cluster
+            )
+            blueprint.mkdir(parents=True, exist_ok=True)
+            (blueprint / f"{cluster}-config.yaml").write_text(
+                "opencenter:\n  gitops:\n    auth:\n      token: ghp_REALTOKENVALUE\n",
+                encoding="utf-8",
+            )
+            # Non-YAML text, both assignment shapes.
+            (blueprint / "notes.txt").write_text(
+                "OS_PASSWORD=SuperSecret123\napi_key: abcdef123456\n", encoding="utf-8"
+            )
+            # A key by name, and a key hiding behind an innocuous extension.
+            (blueprint / "id_ed25519").write_text(
+                "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA\n", encoding="utf-8"
+            )
+            (blueprint / "stray.bin").write_bytes(
+                b"-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n"
+            )
+            (blueprint / "harmless.txt").write_text("cluster notes\n", encoding="utf-8")
+
+            response = client.get(
+                f"/api/opencenter/export-bundle?org={org}&cluster={cluster}"
+                f"&lab_token={token}"
+            )
+            self.assertEqual(response.status_code, 200)
+
+            bundle = zipfile.ZipFile(io.BytesIO(response.data))
+            names = bundle.namelist()
+            blob = b"".join(bundle.read(name) for name in names)
+
+            for secret in (
+                b"ghp_REALTOKENVALUE",
+                b"SuperSecret123",
+                b"abcdef123456",
+                b"BEGIN OPENSSH PRIVATE KEY",
+                b"BEGIN RSA PRIVATE KEY",
+            ):
+                self.assertNotIn(secret, blob, f"{secret!r} left the lab in the bundle")
+
+            # Key-shaped files are dropped outright, not merely redacted.
+            self.assertFalse([n for n in names if n.endswith(("id_ed25519", "stray.bin"))])
+            # ...and the export is still useful for everything else.
+            self.assertTrue([n for n in names if n.endswith("harmless.txt")])
+            self.assertIn(b"cluster notes", blob)
+
+
+class OpenCenterCliDeepDiveBands(unittest.TestCase):
+    """The two CLI bands (ocdd-, ocda-) are gated by the same command-id
+    allowlist as every other band. A new band whose prefix is not in that
+    pattern renders fine and then has every Run button rejected, which is a
+    failure mode that only shows up when somebody clicks one."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True)
+
+    def test_the_cli_band_prefixes_are_accepted(self):
+        for command_id in ("ocdd-cmd-build", "ocda-cmd-pool", "ocdd-cmd-cat-17"):
+            ok, why = _opencenter_lab_command_policy(
+                command_id, "opencenter cluster list"
+            )
+            self.assertTrue(ok, f"{command_id} rejected: {why}")
+
+    def test_an_unregistered_prefix_is_still_rejected(self):
+        ok, _ = _opencenter_lab_command_policy(
+            "ocXX-cmd-anything", "opencenter cluster list"
+        )
+        self.assertFalse(ok)
+
+    def test_the_deep_dive_toolchain_is_in_the_curriculum(self):
+        for command in (
+            "go build -o bin/opencenter ./cmd/opencenter",
+            "go test ./...",
+            "gofmt -l .",
+            "bin/bench run full --environment emulated",
+        ):
+            ok, why = _opencenter_lab_command_policy("ocdd-cmd-x", command)
+            self.assertTrue(ok, f"{command!r} rejected: {why}")
+
+    def test_the_go_wildcard_carve_out_does_not_open_traversal(self):
+        # "./..." is stripped before the ".." check so `go test ./...` works.
+        # Nothing with a real parent segment may ride in on that exception.
+        for command in (
+            "go test ../...",
+            "go test ../../other-learner/...",
+            "go test ./... ; cd ../../elsewhere",
+            "opencenter cluster list ../../..",
+            "cp ../../other/kubeconfig .",
+        ):
+            ok, why = _opencenter_lab_command_policy("ocdd-cmd-x", command)
+            self.assertFalse(ok, f"{command!r} was allowed")
+            self.assertIn("traversal", why)
+
+    def test_the_single_cd_dotdot_idiom_still_works(self):
+        ok, why = _opencenter_lab_command_policy(
+            "ocdd-cmd-x", "go build ./cmd/opencenter; cd .."
+        )
+        self.assertTrue(ok, why)
+
+    def test_a_bare_go_word_does_not_open_the_allowlist(self):
+        # "go " as a marker would match any command containing the word, which
+        # is not an allowlist. Only the named subcommands are in curriculum.
+        ok, _ = _opencenter_lab_command_policy("ocdd-cmd-x", "mongod --version")
+        self.assertFalse(ok)
+
+
+class OpenCenterCliCatalogEndpoint(unittest.TestCase):
+    """The catalogue is read from the test bench's commands.json, which carries
+    the absolute path of whoever generated it. That is host layout disclosure
+    and no part of the lab needs it."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True)
+
+    def test_the_catalogue_never_serves_the_generating_host_path(self):
+        with app.test_client() as client:
+            response = client.get("/api/opencenter/cli-catalog")
+            self.assertEqual(response.status_code, 200)
+            payload = response.get_json()
+            self.assertTrue(payload["ok"])
+            raw = response.get_data(as_text=True)
+            self.assertNotIn('"binary"', raw)
+            self.assertNotIn("/home/", raw)
+            self.assertNotIn("/Users/", raw)
+
+    def test_a_missing_catalogue_is_reported_rather_than_erroring(self):
+        # The band shows a setup card when the bench is not installed; that
+        # depends on a 200 with configured:false, not on a 404 or a 500.
+        previous = os.environ.get("OPENCENTER_CLI_CATALOG")
+        os.environ["OPENCENTER_CLI_CATALOG"] = "/nonexistent/commands.json"
+        try:
+            import app as app_module
+
+            app_module._CLI_CATALOG_CACHE.update(
+                {"path": None, "mtime": None, "data": None}
+            )
+            # Only meaningful when no sibling checkout satisfies the fallback.
+            if app_module._cli_catalog_path() is None:
+                with app.test_client() as client:
+                    payload = client.get("/api/opencenter/cli-catalog").get_json()
+                    self.assertTrue(payload["ok"])
+                    self.assertFalse(payload["configured"])
+                    self.assertIn("hint", payload)
+        finally:
+            if previous is None:
+                os.environ.pop("OPENCENTER_CLI_CATALOG", None)
+            else:
+                os.environ["OPENCENTER_CLI_CATALOG"] = previous
+            import app as app_module
+
+            app_module._CLI_CATALOG_CACHE.update(
+                {"path": None, "mtime": None, "data": None}
+            )
+
+
+class OpenCenterCliDefectFiling(unittest.TestCase):
+    """A learner's defect report carries the test bench's Finding shape so it
+    merges with report.json. That only holds if the fields are actually
+    validated - a free-text category makes the two incomparable again."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True)
+
+    def _client(self):
+        client = app.test_client()
+        client.post(
+            "/api/opencenter/training-login",
+            json={"name": "Defect Filer", "role": "Student"},
+        )
+        token = client.get("/api/opencenter/lab-session").get_json()["csrf"]
+        return client, {"X-OpenCenter-Lab-CSRF": token}
+
+    def _defect(self, **overrides):
+        body = {
+            "kind": "cli_defect",
+            "message": "backup list --output json exits 0 while printing prose.",
+            "command": "opencenter cluster backup list --output json",
+            "environment": "emulated",
+            "expected": "Machine-readable JSON on stdout.",
+            "actual": "Exit 0 and an English sentence.",
+            "category": "Product defect",
+            "cli_version": "0.0.1-b1907da",
+        }
+        body.update(overrides)
+        return body
+
+    def test_a_complete_defect_is_accepted_and_keeps_its_finding_fields(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-feedback", json=self._defect(), headers=headers
+        )
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        item = response.get_json()["feedback"]
+        self.assertEqual(item["kind"], "cli_defect")
+        self.assertEqual(item["category"], "Product defect")
+        self.assertEqual(item["environment"], "emulated")
+        self.assertIn("backup list", item["command"])
+        self.assertFalse(item["regression"])
+
+    def test_a_defect_without_expected_and_actual_is_refused(self):
+        client, headers = self._client()
+        for missing in ("expected", "actual", "command"):
+            response = client.post(
+                "/api/opencenter/lab-feedback",
+                json=self._defect(**{missing: ""}),
+                headers=headers,
+            )
+            self.assertEqual(response.status_code, 400, f"{missing} was not required")
+
+    def test_the_classification_is_a_closed_set(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-feedback",
+            json=self._defect(category="Someone else's problem"),
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_the_environment_is_a_closed_set(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-feedback",
+            json=self._defect(environment="production-ish"),
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_credentials_pasted_into_a_defect_are_redacted_on_the_way_in(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-feedback",
+            json=self._defect(
+                actual="failed with OS_PASSWORD=hunter2 and token: ghp_REALTOKEN",
+            ),
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        stored = response.get_json()["feedback"]["actual"]
+        self.assertNotIn("hunter2", stored)
+        self.assertNotIn("ghp_REALTOKEN", stored)
+        self.assertIn("[REDACTED]", stored)
+
+    def test_a_filed_defect_reaches_the_training_log_export(self):
+        client, headers = self._client()
+        client.post(
+            "/api/opencenter/lab-feedback",
+            json=self._defect(reproduce="bin/bench run full --environment emulated"),
+            headers=headers,
+        )
+        csv_text = client.get(
+            "/api/opencenter/training-log.csv", headers=headers
+        ).get_data(as_text=True)
+        self.assertIn("cli_defect", csv_text)
+        self.assertIn("Product defect", csv_text)
+        self.assertIn("bin/bench run full", csv_text)
+        # The Finding columns must exist in the header, not just the values.
+        for column in ("command", "expected", "actual", "category", "reproduce"):
+            self.assertIn(column, csv_text.splitlines()[0])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,491 @@
+  <!-- ══════════════════════════════════════════════════════════════════════
+       ocda- — OpenCenter CLI for AI Services.
+
+       Step 5 of the path. Sits between the CLI deep dive (ocdd-, which teaches
+       the whole command surface) and the AI Services lab (ocai-, which builds
+       the AI platform at the Kubernetes level). This band is the bridge: how
+       you express an AI platform *through the CLI*.
+
+       One thing to keep true when editing this file: the openCenter CLI has no
+       AI-specific commands. There is no `opencenter ai`, no `gpu` verb, no
+       model-serving subcommand. GPU pools are `cluster pool`, the AI stack is
+       `cluster set opencenter.services.<name>.enabled`, and model credentials
+       are `secrets`. Inventing a friendlier-sounding command here would teach
+       people to type something that does not exist — which is exactly the
+       failure mode the deep dive before this one exists to catch.
+  ═══════════════════════════════════════════════════════════════════════ -->
+  <div id="ocda-outer-wrap" data-lab-band
+       style="--lab-accent:#7c3aed;--lab-accent-dark:#5b21b6;--lab-accent-soft:#f5f3ff;
+              margin-bottom:18px;border:2px solid #7c3aed;border-radius:12px;overflow:hidden;
+              box-shadow:0 2px 8px rgba(124,58,237,.16);">
+    <div id="ocda-inline-toggle" onclick="(function(){var b=document.getElementById('ocda-inline-body');var a=document.getElementById('ocda-inline-arrow');var open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▶':'▼';})()" style="display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:linear-gradient(135deg,#5b21b6,#7c3aed,#a78bfa);cursor:pointer;user-select:none;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:20px;">&#129302;</span>
+        <div>
+          <div style="font-size:15px;font-weight:800;color:#fff;">OpenCenter CLI for AI Services</div>
+          <div style="font-size:12px;color:#ede9fe;margin-top:2px;">Drive GPU pools, model serving and AI guardrails from the command line</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:10px;font-weight:800;letter-spacing:1px;background:#ede9fe;color:#5b21b6;padding:3px 10px;border-radius:999px;">ocda &middot; 8 MISSIONS</span>
+        <span id="ocda-inline-arrow" style="color:#fff;font-size:16px;font-weight:900;">▶</span>
+      </div>
+    </div>
+    <div id="ocda-inline-body" style="display:none;background:#f0f4f8;padding:0;">
+
+    <div class="lab">
+
+      <div class="lab-hero">
+        <div class="lab-kick">Step 5 &middot; hands-on &middot; between the CLI deep dive and the AI Services lab</div>
+        <h3>&#129302; An AI platform, expressed as configuration</h3>
+        <div class="lab-tag">GPU nodes, a model server, a vector store and a guardrail — declared through the CLI, reconciled by Flux.</div>
+        <div class="lab-flow">
+          The deep dive taught you all 80 commands. The AI Services lab builds the AI platform in
+          Kubernetes. This lab is the join between them: <b style="color:#fff;">everything the AI stack
+          needs is expressed through the CLI's ordinary verbs</b> &mdash; <code>cluster pool</code> for GPU
+          capacity, <code>cluster set opencenter.services.*</code> for the stack, <code>secrets</code> for
+          model credentials &mdash; and then generated and reconciled like anything else.
+        </div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Read this before mission 1</div>
+        <div class="lab-note nx" style="margin-top:0;"><b class="h">There is no <code>opencenter ai</code> command</b>
+          The CLI has no AI-specific verb. No <code>gpu</code>, no <code>model</code>, no
+          <code>serve</code>. If you go looking for one you will not find it, and that is not a gap in
+          your knowledge &mdash; it is the design. Read the table below, then check it yourself in
+          mission 1 rather than taking this lab's word for it.</div>
+
+        <table class="lab-tbl">
+          <thead><tr><th style="width:230px">What you want</th><th style="width:300px">The command that does it</th><th>Why it is not a dedicated verb</th></tr></thead>
+          <tbody>
+            <tr><td><b>GPU node capacity</b></td><td><code>cluster pool add / scale / update</code></td><td>A GPU pool is a node pool with a flavor that has a GPU. The CLI does not need to know it is for AI.</td></tr>
+            <tr><td><b>The GPU driver stack</b></td><td><code>cluster set &hellip; opencenter.services.&lt;name&gt;.enabled=true</code></td><td>The GPU operator is a platform service like Loki or Harbor. Same switch, same reconcile path.</td></tr>
+            <tr><td><b>A model server</b></td><td><code>cluster set &hellip; opencenter.services.&lt;name&gt;.enabled=true</code></td><td>Ditto. It becomes a HelmRelease that Flux installs.</td></tr>
+            <tr><td><b>Model / API credentials</b></td><td><code>secrets set</code>, <code>secrets encrypt</code></td><td>A model API key is a secret. SOPS encrypts it exactly like a database password.</td></tr>
+            <tr><td><b>Policy guardrails</b></td><td><code>cluster set &hellip; opencenter.services.kyverno.enabled=true</code></td><td>PII and egress policy is admission control, not an AI feature.</td></tr>
+            <tr><td><b>Ship it</b></td><td><code>cluster generate</code> &rarr; <code>cluster deploy</code></td><td>The AI stack takes the same path to the cluster as everything else.</td></tr>
+          </tbody>
+        </table>
+
+        <div class="lab-note nr"><b class="h">Why this is good news</b>
+          An AI platform that needs its own tooling is an AI platform nobody can operate at 3am. Because
+          the AI stack is ordinary configuration, everything you already know about drift, backup,
+          rollback and GitOps applies to it unchanged.</div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Duration and prerequisites</div>
+        <div class="lab-grid">
+          <ul class="t" style="margin:0;">
+            <li><b>Missions 1&ndash;3</b> &mdash; the AI surface, GPU pools, services &middot; 70 min</li>
+            <li><b>Missions 4&ndash;6</b> &mdash; secrets, generate, guardrails &middot; 75 min</li>
+            <li><b>Missions 7&ndash;8</b> &mdash; drift, cost, teardown &middot; 45 min</li>
+            <li><b>Total</b> &middot; 3&ndash;3.5 hours</li>
+          </ul>
+          <ul class="t" style="margin:0;">
+            <li>CLI Deep Dive (<code>ocdd-</code>) finished &mdash; you need a built binary</li>
+            <li>A cluster definition you can edit (the deep dive's <code>tb-kind</code> is fine)</li>
+            <li>No GPU hardware. Everything here is configuration and generation.</li>
+            <li>No cloud spend. Nothing in this lab deploys.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-h">Lab variables</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-env">mkdir -p $HOME/cli-ai
+printf '%s\n' \
+  'export LAB_ORG="testbench"' \
+  'export LAB_CLUSTER="ai-platform"' \
+  'export OPENCLI="$HOME/openCenter-cli/bin/opencenter"' \
+  &gt; $HOME/cli-ai/lab.env
+echo wrote $HOME/cli-ai/lab.env</pre>
+        <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-env','ocda-out-env',this)">&#9654; Run</button>
+        <div class="lab-out" id="ocda-out-env">$ waiting...</div>
+      </div>
+
+      <!-- ══════════ PART 1 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 1 &middot; The AI surface, as it really is</span>
+        <span>Missions 1&ndash;3</span><span class="b">&#128269; Find the verbs that carry AI, and the ones that do not exist</span></div>
+
+      <details class="lab-m" open><summary><span class="lab-num">1</span><span class="lab-t">Prove there is no AI command</span>
+        <span class="lab-meta"><span class="lab-pill time">20 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Do not take the table above on trust. Check it.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            You just finished a lab about commands that claim things they do not do. Applying the same
+            scepticism to this lab's own claims is the correct instinct, and it takes ninety seconds.</div>
+
+          <div class="lab-step">Task 1.1 &mdash; Go looking for an AI verb</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-hunt">cd $HOME/openCenter-cli
+echo "--- top-level verbs ---"
+bin/opencenter --help
+echo "--- anything AI-shaped? ---"
+bin/opencenter --help | grep -iE 'ai|gpu|model|infer|serve|llm|rag' || echo "(nothing — as documented)"</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-hunt','ocda-out-hunt',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-hunt">$ waiting...</div>
+          <p style="margin:6px 0 0;font-size:13px;"><b>Expected:</b> the grep finds nothing. If it finds something, this lab is out of date and that is a finding &mdash; file it in the deep dive's defect form.</p>
+
+          <div class="lab-step">Task 1.2 &mdash; Find the verbs that actually carry AI</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-verbs">cd $HOME/openCenter-cli
+echo "=== node pools — GPU capacity lives here ==="
+bin/opencenter cluster pool --help
+echo
+echo "=== services — the AI stack lives here ==="
+bin/opencenter cluster service --help</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-verbs','ocda-out-verbs',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-verbs">$ waiting...</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have confirmed with your own binary that no AI verb exists.</li>
+            <li>You can name the two verbs that carry the entire AI surface.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">2</span><span class="lab-t">Declare a GPU node pool</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">A GPU pool is a node pool whose flavor has a GPU. That is the whole trick.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            Inference needs GPUs and the rest of the platform does not. Separating them into their own
+            pool is what lets you scale them independently, taint them so only AI workloads land there,
+            and scale them to zero when nobody is inferring &mdash; which is where the money is.</div>
+
+          <div class="lab-step">Task 2.1 &mdash; Make a cluster for the AI platform</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-init">cd $HOME/openCenter-cli
+bin/opencenter cluster init ai-platform --org testbench --type kind --no-keygen --no-sops-keygen 2&gt;/dev/null || echo "[INFO] already exists"
+bin/opencenter cluster use testbench/ai-platform
+bin/opencenter cluster active</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-init','ocda-out-init',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-init">$ waiting...</div>
+
+          <div class="lab-step">Task 2.2 &mdash; List the pools you have, then add one for GPUs</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-pool">cd $HOME/openCenter-cli
+echo "=== pools before ==="
+bin/opencenter cluster pool list testbench/ai-platform
+echo
+echo "=== add a GPU pool ==="
+bin/opencenter cluster pool add gpu-inference --cluster testbench/ai-platform --help 2&gt;&amp;1 | head -25</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-pool','ocda-out-pool',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-pool">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">Read the flags before you use them</b>
+            <code>--help</code> first is deliberate. Pool flags differ by provider &mdash; a flavor name
+            that exists on OpenStack means nothing to kind. Find out what your provider wants, then run
+            it for real.</div>
+
+          <div class="lab-step">Task 2.3 &mdash; Read the pool back out of the configuration</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-poolread">cd $HOME/openCenter-cli
+bin/opencenter cluster pool list testbench/ai-platform
+bin/opencenter cluster show testbench/ai-platform 2&gt;/dev/null | grep -A 12 -i pool || echo "(no pool block yet)"</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-poolread','ocda-out-poolread',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-poolread">$ waiting...</div>
+
+          <div class="lab-note nr"><b class="h">The write-then-read discipline</b>
+            Never trust a write you have not read back. <code>cluster sync openstack</code> once wrote a
+            configuration the CLI itself could not parse, and it was found exactly this way.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A GPU pool appears in <code>cluster pool list</code>.</li>
+            <li>The same pool is visible in the cluster configuration you read back.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">3</span><span class="lab-t">Turn on the AI stack, one service at a time</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Every AI component is a platform service behind the same switch.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            The GPU operator, the model server, the vector store and the observability stack are all
+            HelmReleases that Flux installs. There is one switch shape for all of them, so learning it
+            once covers every component you will ever add.</div>
+
+          <div class="lab-step">Task 3.1 &mdash; What services does this build offer?</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-svc">cd $HOME/openCenter-cli
+bin/opencenter cluster service status testbench/ai-platform 2&gt;/dev/null | head -40
+echo "--- every option this build knows ---"
+bin/opencenter cluster service options 2&gt;&amp;1 | head -40</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-svc','ocda-out-svc',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-svc">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">This list is the source of truth, not this lab</b>
+            Service names differ between builds. Use what <code>service options</code> prints, not what a
+            document says it should print. If a name below does not exist in your build, that is the
+            finding &mdash; do not quietly substitute one.</div>
+
+          <div class="lab-step">Task 3.2 &mdash; Enable the observability an AI platform cannot run without</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-enable">cd $HOME/openCenter-cli
+bin/opencenter cluster set testbench/ai-platform opencenter.services.kube-prometheus-stack.enabled=true
+bin/opencenter cluster set testbench/ai-platform opencenter.services.loki.enabled=true
+echo "--- read it back ---"
+bin/opencenter cluster show testbench/ai-platform 2&gt;/dev/null | grep -A 3 -i 'services' | head -30</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-enable','ocda-out-enable',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-enable">$ waiting...</div>
+          <div class="lab-note nr"><b class="h">Why metrics before models</b>
+            GPU utilisation is the only thing standing between you and an inference bill nobody
+            budgeted. Turn on the thing that measures the expensive thing, before the expensive thing.</div>
+
+          <div class="lab-step">Task 3.3 &mdash; Validate after every change</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-val">cd $HOME/openCenter-cli
+bin/opencenter cluster validate testbench/ai-platform
+echo "exit code was: $?"</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-val','ocda-out-val',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-val">$ waiting...</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You have the real service list from your own build.</li>
+            <li>At least two services are enabled and readable in the configuration.</li>
+            <li><code>cluster validate</code> exits 0 after the change.</li></ul></div>
+        </div>
+      </details>
+
+      <!-- ══════════ PART 2 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 2 &middot; Credentials, manifests and guardrails</span>
+        <span>Missions 4&ndash;6</span><span class="b">&#128274; The parts that decide whether this is safe to run</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">4</span><span class="lab-t">Model credentials are just secrets</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">secrets</span></span>
+        <span class="lab-s">19 of the 80 commands are secrets commands. Model API keys use all the same ones.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            An inference endpoint key is worth money to whoever steals it, and it is the single most
+            likely thing to end up committed to a GitOps repository by accident. SOPS exists so the
+            encrypted form is the only form that ever reaches Git.</div>
+
+          <div class="lab-step">Task 4.1 &mdash; The key that encrypts the keys</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-keys">cd $HOME/openCenter-cli
+bin/opencenter secrets keys --help
+bin/opencenter secrets keys check 2&gt;&amp;1 | head -20
+bin/opencenter secrets status 2&gt;&amp;1 | head -20</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-keys','ocda-out-keys',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-keys">$ waiting...</div>
+
+          <div class="lab-step">Task 4.2 &mdash; Set a model credential, then prove it is not readable in the clear</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-secret">cd $HOME/openCenter-cli
+bin/opencenter secrets set --help 2&gt;&amp;1 | head -20
+echo "--- what is stored now ---"
+bin/opencenter secrets list 2&gt;&amp;1 | head -20
+bin/opencenter secrets validate 2&gt;&amp;1 | head -20</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-secret','ocda-out-secret',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-secret">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">Never put a secret on a command line</b>
+            Shell history, process lists and the lab's own terminal log all capture arguments. Use the
+            flag that reads from a file or from stdin. If a command only accepts a value as an argument,
+            <b>that is a defect</b> &mdash; file it.</div>
+
+          <div class="lab-step">Task 4.3 &mdash; Does encrypt actually encrypt?</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-encrypt">cd $HOME/openCenter-cli
+bin/opencenter secrets encrypt
+echo "exit code was: $?"
+bin/opencenter secrets status 2&gt;&amp;1 | head -20</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-encrypt','ocda-out-encrypt',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-encrypt">$ waiting...</div>
+          <div class="lab-note nw"><b class="h">Known defect 6, again</b>
+            <code>secrets encrypt</code> once reported success after encrypting nothing. You met this in
+            the deep dive; here it would mean a model key that everybody believes is encrypted and is not.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A SOPS key exists and <code>secrets keys check</code> is happy.</li>
+            <li>You can state, with output as evidence, whether <code>encrypt</code> did work.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">5</span><span class="lab-t">Generate the AI platform and read what appeared</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Configuration becomes HelmReleases. Go and look at them.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            Everything so far was a declaration. Generation is where it becomes files Flux will apply,
+            and it is the last point at which you can read the whole plan before anything runs.</div>
+
+          <div class="lab-step">Task 5.1 &mdash; Preview first</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-preview">cd $HOME/openCenter-cli
+bin/opencenter cluster generate testbench/ai-platform --render-only 2&gt;&amp;1 | head -40</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-preview','ocda-out-preview',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-preview">$ waiting...</div>
+
+          <div class="lab-step">Task 5.2 &mdash; Generate, then find the HelmRelease for each service you enabled</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-gen">cd $HOME/openCenter-cli
+bin/opencenter cluster generate testbench/ai-platform
+echo "--- HelmReleases generated ---"
+grep -rl 'kind: HelmRelease' $HOME/.config/opencenter/clusters/gitops 2&gt;/dev/null | head -20
+echo "--- node pools in the infrastructure ---"
+grep -ril 'pool' $HOME/.config/opencenter/clusters/gitops 2&gt;/dev/null | head -10</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-gen','ocda-out-gen',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-gen">$ waiting...</div>
+
+          <div class="lab-note nx"><b class="h">Gate &mdash; check before you would ever deploy</b>
+            Every service you enabled must have a generated HelmRelease. A service that is
+            <code>enabled=true</code> in configuration but absent from the generated output is the worst
+            class of defect in this whole path: the platform reports it as on, and it was never installed.
+            <b>Requirement 6 of the bench audit is exactly this bug</b>, found in the real product.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>Each enabled service maps to a generated HelmRelease you can name.</li>
+            <li>Any that do not are filed as defects.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">6</span><span class="lab-t">Guardrails: PII, egress and admission policy</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">The difference between an AI demo and an AI platform somebody signs off.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            An inference service that can reach the public internet and read every namespace's secrets
+            is a data-exfiltration route with a friendly API. Policy is what makes it a platform.</div>
+
+          <div class="lab-step">Task 6.1 &mdash; Turn on admission control</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-kyverno">cd $HOME/openCenter-cli
+bin/opencenter cluster service options 2&gt;&amp;1 | grep -i -E 'kyverno|policy|gatekeeper' || echo "(no policy service in this build — that is a finding)"
+bin/opencenter cluster set testbench/ai-platform opencenter.services.kyverno.enabled=true 2&gt;&amp;1 | head -10
+bin/opencenter cluster validate testbench/ai-platform</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-kyverno','ocda-out-kyverno',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-kyverno">$ waiting...</div>
+
+          <div class="lab-step">Task 6.2 &mdash; Ask the CLI to explain what a setting actually does</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-explain">cd $HOME/openCenter-cli
+bin/opencenter settings explain 2&gt;&amp;1 | head -30
+bin/opencenter settings explain cluster-defaults 2&gt;&amp;1 | head -30</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-explain','ocda-out-explain',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-explain">$ waiting...</div>
+          <div class="lab-note nr"><b class="h">The most under-used command in the CLI</b>
+            <code>settings explain</code> tells you where a value came from &mdash; a default, a file, a
+            flag. When an AI service is behaving differently in two clusters, this answers why before
+            you start guessing.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>A policy service is enabled, or its absence is filed as a finding.</li>
+            <li>You can trace one AI-relevant setting back to where its value came from.</li></ul></div>
+        </div>
+      </details>
+
+      <!-- ══════════ PART 3 ══════════ -->
+      <div class="lab-lvl"><span class="n">Part 3 &middot; Operate and close it down</span>
+        <span>Missions 7&ndash;8</span><span class="b">&#128176; Drift, cost and removing what you made</span></div>
+
+      <details class="lab-m"><summary><span class="lab-num">7</span><span class="lab-t">Drift and cost: the two things AI platforms lose to</span>
+        <span class="lab-meta"><span class="lab-pill time">25 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">Someone scaled the GPU pool by hand at 2am. Find out.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            GPU nodes are the most expensive thing on the cluster and the most likely to be changed
+            out-of-band under pressure. Drift detection is how the change gets noticed before the invoice.</div>
+
+          <div class="lab-step">Task 7.1 &mdash; Ask what has drifted</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-drift">cd $HOME/openCenter-cli
+bin/opencenter cluster drift --help 2&gt;&amp;1 | head -20
+bin/opencenter cluster drift testbench/ai-platform 2&gt;&amp;1 | head -30
+echo "exit code was: $?"</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-drift','ocda-out-drift',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-drift">$ waiting...</div>
+
+          <div class="lab-step">Task 7.2 &mdash; Back up the configuration that describes your spend</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-backup">cd $HOME/openCenter-cli
+bin/opencenter cluster backup create 2&gt;&amp;1 | head -10
+bin/opencenter cluster backup list
+echo "--- and as JSON, for a machine ---"
+bin/opencenter cluster backup list --output json | head -20</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-backup','ocda-out-backup',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-backup">$ waiting...</div>
+          <div class="lab-note nx"><b class="h">You have seen this one before</b>
+            <code>backup list --output json</code> is the defect that defines the deep dive: it exits 0
+            while printing prose. Check whether your build still does it. If it does, the cost report you
+            were going to build on top of this is built on sand.</div>
+
+          <div class="lab-note nc"><b class="h">Mission complete when</b>
+            <ul><li>You can state whether this build detects drift on a pool change.</li>
+            <li>A backup exists and you have checked whether its JSON output is really JSON.</li></ul></div>
+        </div>
+      </details>
+
+      <details class="lab-m"><summary><span class="lab-num">8</span><span class="lab-t">Tear it down, and prove the GPUs are gone</span>
+        <span class="lab-meta"><span class="lab-pill time">20 min</span><span class="lab-pill tool">opencenter</span></span>
+        <span class="lab-s">An orphaned GPU node pool bills by the hour, silently.</span></summary>
+        <div class="lab-body">
+          <div class="lab-note nm" style="margin-top:8px;"><b class="h">Why</b>
+            This is the highest-stakes teardown in the whole path. A forgotten Loki instance is untidy;
+            a forgotten GPU pool is a four-figure monthly invoice nobody has attached a name to.</div>
+
+          <div class="lab-step">Task 8.1 &mdash; Record what exists</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-pre">cd $HOME/openCenter-cli
+echo "=== pools ==="; bin/opencenter cluster pool list testbench/ai-platform
+echo "=== services ==="; bin/opencenter cluster service status testbench/ai-platform 2&gt;&amp;1 | head -20
+echo "=== config tree ==="; ls -R $HOME/.config/opencenter/clusters 2&gt;/dev/null | head -25</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-pre','ocda-out-pre',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-pre">$ waiting...</div>
+
+          <div class="lab-step">Task 8.2 &mdash; Remove the pool through the same verb that made it</div>
+<pre class="ocda-cmd lab-pre" id="ocda-cmd-rm">cd $HOME/openCenter-cli
+bin/opencenter cluster pool remove gpu-inference --cluster testbench/ai-platform 2&gt;&amp;1 | head -10
+echo "--- what survived ---"
+bin/opencenter cluster pool list testbench/ai-platform</pre>
+          <button class="lab-run-btn" onclick="ocdaRun('ocda-cmd-rm','ocda-out-rm',this)">&#9654; Run</button>
+          <div class="lab-out" id="ocda-out-rm">$ waiting...</div>
+
+          <div class="lab-step">Graduation questions</div>
+          <div class="lab-note nr"><b class="h">Answer with evidence, not opinion</b>
+            <ul><li>Why is a GPU pool a node pool rather than its own CLI concept &mdash; and what would break if it were not?</li>
+            <li>Where would a model API key end up if SOPS were not configured, and who could read it?</li>
+            <li>You enabled a service and the HelmRelease was not generated. How would you have found out in production, and how long would it have taken?</li>
+            <li>When should an AI service <b>not</b> be a platform service on this cluster?</li></ul></div>
+
+          <div class="lab-note nc"><b class="h">Lab complete when</b>
+            <ul><li>Before and after listings exist for pools, services and the config tree.</li>
+            <li>Nothing GPU-shaped survives that you did not intend to keep.</li>
+            <li>Every finding is filed &mdash; use the defect form in the CLI Deep Dive band.</li>
+            <li>All four graduation questions answered with output as evidence.</li></ul></div>
+        </div>
+      </details>
+
+    </div>
+    </div>
+  </div>
+
+  <style>
+    /* Scoped to this band — the .lab-* system has no output terminal or run
+       button, and those are the only two things this band adds. */
+    #ocda-outer-wrap .lab-run-btn {
+      background:#7c3aed; color:#fff; border:none; border-radius:5px;
+      padding:6px 14px; font-size:11.5px; font-weight:700; cursor:pointer; margin-top:6px;
+    }
+    #ocda-outer-wrap .lab-run-btn:hover { filter:brightness(.92); }
+    #ocda-outer-wrap .lab-run-btn:disabled { opacity:.55; cursor:default; }
+    #ocda-outer-wrap .lab-out {
+      background:#020817; border:1px solid #334155; border-radius:6px;
+      padding:10px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      font-size:11px; color:#00ff41; white-space:pre-wrap; word-break:break-all;
+      max-height:260px; overflow-y:auto; margin-top:6px;
+    }
+  </style>
+
+  <script>
+  (function () {
+    'use strict';
+    // Same transport as every other band: EventSource is wrapped in
+    // _oc_lab_prelude.html to POST with the lab CSRF header, and
+    // ocLabCommandId() resolves .ocda-cmd blocks to a real command id.
+    window.ocdaRun = function (cmdId, outId, btn) {
+      var cmdEl = document.getElementById(cmdId);
+      var out = document.getElementById(outId);
+      if (!cmdEl || !out) return;
+      var cmd = (cmdEl.textContent || '').trim();
+      if (!cmd) return;
+      var label = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Running...'; }
+      out.textContent = '$ ' + cmd.split('\n')[0] + '\n';
+      var es = new EventSource('/api/stream/run-cmd?cmd=' + encodeURIComponent(cmd));
+      es.onmessage = function (e) {
+        out.textContent += e.data + '\n';
+        out.scrollTop = out.scrollHeight;
+        if (e.data.indexOf('[EXIT') === 0 || e.data.indexOf('[ERROR]') === 0) {
+          es.close();
+          if (btn) { btn.disabled = false; btn.textContent = label; }
+        }
+      };
+      es.onerror = function () {
+        es.close();
+        if (btn) { btn.disabled = false; btn.textContent = label; }
+      };
+    };
+  })();
+  </script>

@@ -392,7 +392,12 @@
 
       window.ocLabCommandId = function(command){
         var match = '';
-        document.querySelectorAll('.ocqs-cmd[id]').forEach(function(element){
+        // .ocdd-cmd / .ocda-cmd are the two CLI bands: they are written against
+        // the .lab-* design system rather than the bootcamp's .ocqs-* one, so
+        // their command blocks would not be found by a selector that only knows
+        // .ocqs-cmd - and every Run button in those bands would post the
+        // fallback id instead of its own.
+        document.querySelectorAll('.ocqs-cmd[id], .ocdd-cmd[id], .ocda-cmd[id]').forEach(function(element){
           if (!match && (element.textContent || '').trim() === String(command || '').trim()) match = element.id;
         });
         return match || 'ocqs-lab-command';

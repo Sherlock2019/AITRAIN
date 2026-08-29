@@ -1,2 +1,6 @@
 Flask>=3.0,<4.0
 PyYAML>=6.0
+# Imported lazily by the Keystone / OpenStack helpers in app.py, so the app
+# boots without it and then 500s the first time a learner uses the cloud
+# endpoints. Pin it here rather than leaving that trap.
+requests>=2.31

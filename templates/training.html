@@ -3,66 +3,255 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Training Lab &middot; OpenCenter</title>
+  <title>OpenCenter AI Training Lab</title>
+
+  {# Same two stylesheets, in the same order, as the cloudmaxnew dashboard:
+     ios-theme.css first so its variables exist before dashboard.css (the
+     extracted _head_nav.html style block) reads them. dashboard.css already
+     carries the header, ticker, theme and .stage-bar rules — this page only
+     has to render the markup they are written against. #}
   <link rel="stylesheet" href="/static/ios-theme.css?v={{ cache_bust or '1' }}">
   <link rel="stylesheet" href="/static/dashboard.css?v={{ cache_bust or '1' }}">
+
   <style>
-    /* In the dashboard one stage is visible at a time and activateStage() adds
-       .active to it. This app has a single panel, so show it unconditionally
-       rather than shipping the stage machinery to toggle one thing. */
+    /* The dashboard shows one stage at a time and activateStage() adds .active
+       to it. This app has a single panel, so show it unconditionally rather
+       than shipping the stage machinery to toggle one thing. */
     #panel-s_train { display: block !important; }
 
-    html, body { margin: 0; padding: 0; background: #F2F2F7; }
-    .panel-area { padding: 0 24px 40px; }
-
-    .ait-bar {
-      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-      padding: 14px 24px; margin-bottom: 8px;
-      background: #fff; border-bottom: 1px solid rgba(60, 60, 67, .29);
+    /* The shared bar is a grid of repeat(8) / repeat(9) sized for the migration
+       journey. This page has seven buttons; re-state the column count at the
+       same specificity as dashboard.css:659 and later in source order so it
+       wins without another !important war. */
+    html body.flex-skyline-mode #stageBar.stage-bar,
+    html #stageBar.stage-bar {
+      grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
     }
-    .ait-bar b { font-size: 15px; font-weight: 700; color: #000; letter-spacing: -.01em; }
-    .ait-bar span { font-size: 12.5px; color: rgba(60, 60, 67, .6); }
-    .ait-bar .ait-who {
-      margin-left: auto; font-size: 12px; font-weight: 600;
-      color: #0040DD; background: #F0F6FF; border: 1px solid rgba(0, 122, 255, .28);
-      border-radius: 980px; padding: 6px 14px;
+    @media (max-width: 1400px) {
+      html body.flex-skyline-mode #stageBar.stage-bar,
+      html #stageBar.stage-bar {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      }
+    }
+    @media (max-width: 800px) {
+      html body.flex-skyline-mode #stageBar.stage-bar,
+      html #stageBar.stage-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
+    }
+
+    /* Band names are longer than the dashboard's "Stage N" labels, and
+       .stage-btn is nowrap + ellipsis. Let them wrap inside the flex column
+       instead of being cut off. */
+    #stageBar > .stage-btn,
+    #stageBar > .stage-btn small {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+    }
+
+    /* Identity strip. Sits where the dashboard puts its LED counter bar, and
+       borrows the same black/green terminal treatment so the two apps read as
+       one product. */
+    .ait-idbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 7px 16px; background: #000;
+      border-bottom: 1px solid rgba(0, 255, 65, .15);
+      font-family: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .ait-idbar b { font-size: 12px; font-weight: 700; color: #00ff41; letter-spacing: .12em; text-transform: uppercase; }
+    .ait-idbar span.ait-sub { font-size: 11.5px; color: #7c8b7c; }
+    .ait-idbar .ait-who {
+      margin-left: auto; font-size: 11.5px; font-weight: 700;
+      color: #00ff41; background: #041004; border: 1px solid rgba(0, 255, 65, .35);
+      border-radius: 980px; padding: 5px 14px; white-space: nowrap;
     }
   </style>
 </head>
 <body>
 
-  <div class="ait-bar">
-    <b>AI Training Lab</b>
-    <span>OpenCenter boot camp, advanced curriculum, Kafka, enterprise AI and certification</span>
-    <span class="ait-who" id="ait-who">lab session &mdash;</span>
+{# Set the theme class before <header> is parsed, exactly as the dashboard does,
+   so the page never paints the dark palette first and then flips to light. #}
+<script>
+  (function () {
+    try {
+      var theme = localStorage.getItem('osflex_global_theme_v2') || 'flex-skyline';
+      if (theme === 'flex-skyline') document.body.classList.add('flex-skyline-mode');
+    } catch (_) {}
+  })();
+</script>
+
+<script>
+  /* Global theme selector — same key, same three themes and the same class
+     toggle as cloudmaxnew, so a learner who switches theme in either app sees
+     the other one follow. broadcastGlobalTheme() is not carried over: this page
+     embeds no iframes for it to talk to. */
+  var GLOBAL_THEME_KEY = 'osflex_global_theme_v2';
+  function closeGlobalThemeMenu() {
+    var menu = document.getElementById('top-theme-menu');
+    var trigger = document.getElementById('top-theme-trigger');
+    if (menu) menu.style.display = 'none';
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  }
+  function toggleGlobalThemeMenu() {
+    var menu = document.getElementById('top-theme-menu');
+    var trigger = document.getElementById('top-theme-trigger');
+    if (!menu) return;
+    var isOpen = menu.style.display === 'block';
+    menu.style.display = isOpen ? 'none' : 'block';
+    if (trigger) trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+  }
+  function applyGlobalTheme(theme, persist) {
+    var normalized = theme === 'dark' ? 'dark' : theme === 'apollo' ? 'apollo' : 'flex-skyline';
+    document.body.classList.toggle('flex-skyline-mode', normalized === 'flex-skyline');
+    if (persist) {
+      try { localStorage.setItem(GLOBAL_THEME_KEY, normalized); } catch (_) {}
+    }
+    var labels = { dark: 'Dark Theme', 'flex-skyline': 'Flex Skyline', apollo: 'Apollo Theme' };
+    var triggerLabel = document.getElementById('top-theme-label');
+    if (triggerLabel) triggerLabel.textContent = labels[normalized] || 'Flex Skyline';
+    var mark = function (id, label, active) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = label + (active ? ' ✓' : '');
+    };
+    mark('theme-dark-btn', 'Dark Theme', normalized === 'dark');
+    mark('theme-skyline-btn', 'Flex Skyline', normalized === 'flex-skyline');
+    mark('theme-apollo-btn', 'Apollo Theme', normalized === 'apollo');
+  }
+  function restoreGlobalTheme() {
+    var saved = '';
+    try { saved = localStorage.getItem(GLOBAL_THEME_KEY) || ''; } catch (_) {}
+    applyGlobalTheme(saved || 'flex-skyline', false);
+  }
+  document.addEventListener('click', function (e) {
+    var dd = document.getElementById('top-theme-dropdown');
+    if (dd && !dd.contains(e.target)) closeGlobalThemeMenu();
+  });
+  document.addEventListener('DOMContentLoaded', restoreGlobalTheme);
+  if (document.readyState !== 'loading') restoreGlobalTheme();
+</script>
+
+<header>
+  <div class="header-inner">
+    <div class="neon-sign-outer">
+      <div class="neon-sign">
+        <h1><span class="shield">🎓</span> OPENCENTER AI <span class="mission-control">TRAINING LAB</span><br><span style="font-style:italic;animation:open-2424-neon 6s linear infinite;">OPEN 24/24</span></h1>
+      </div>
+    </div>
   </div>
-
-  {# Shared lab plumbing (session bootstrap, CSRF, ocLab* helpers, run-cmd
-     wrapper) must load before the bands that call into it. #}
-  {% include "partials/_oc_lab_prelude.html" %}
-
-  <div class="panel-area">
-    {% include "partials/_panel_training.html" %}
+  <div class="header-ticker-wrap">
+    <span class="header-ticker">
+      ✦ Hands-on OpenCenter, Kubernetes and Enterprise AI training
+      <span class="sep">◈</span>
+      Boot Camp &mdash; your first cluster in an isolated sandbox
+      <span class="sep">◈</span>
+      Advanced curriculum &mdash; 15 modules across 5 levels
+      <span class="sep">◈</span>
+      Plan, build, secure, operate, expand, recover
+      <span class="sep">◈</span>
+      GitOps with FluxCD &amp; OpenTofu
+      <span class="sep">◈</span>
+      Kafka on Strimzi / KRaft &mdash; 9 missions
+      <span class="sep">◈</span>
+      GPU pools, model serving &amp; event-driven inference
+      <span class="sep">◈</span>
+      RAG pipelines, PII and Kyverno guardrails
+      <span class="sep">◈</span>
+      OCCA / OCCX certification tracks ✦
+    </span>
   </div>
+  <div id="top-theme-dropdown" aria-label="Global theme selector">
+    <button id="top-theme-trigger" type="button" onclick="toggleGlobalThemeMenu()" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+      </svg>
+      <span id="top-theme-label">Flex Skyline</span>
+    </button>
+    <div id="top-theme-menu">
+      <button id="theme-dark-btn" class="global-theme-option" type="button" onclick="applyGlobalTheme('dark', true); closeGlobalThemeMenu();">Dark Theme</button>
+      <button id="theme-skyline-btn" class="global-theme-option" type="button" onclick="applyGlobalTheme('flex-skyline', true); closeGlobalThemeMenu();">Flex Skyline</button>
+      <button id="theme-apollo-btn" class="global-theme-option" type="button" onclick="applyGlobalTheme('apollo', true); closeGlobalThemeMenu();">Apollo Theme</button>
+    </div>
+  </div>
+</header>
 
-  {# Collapsible stage cards, the run-cmd hook and the shared OpenRC importer.
-     These run against band markup, so they load after it. #}
-  {% include "partials/_oc_lab_scripts.html" %}
+<div class="ait-idbar">
+  <b>Lab session</b>
+  <span class="ait-sub">shared training sandbox &middot; one isolated HOME per learner</span>
+  <span class="ait-who" id="ait-who">signing in&hellip;</span>
+</div>
 
-  <script>
-    /* Surface who the lab session belongs to. The endpoint is the same one the
-       bands use; a failure here must not stop the labs from working. */
-    fetch('/api/opencenter/lab-session')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d) return;
-        var el = document.getElementById('ait-who');
-        if (!el) return;
-        var who = d.learner || d.name || d.subject || 'guest';
-        el.textContent = who + (d.lab_id ? ' · lab ' + d.lab_id : '');
-      })
-      .catch(function () {});
-  </script>
+{# Same .stage-bar the dashboard uses, carrying the training bands instead of
+   the migration journey. Buttons stay DIRECT children of #stageBar — the
+   stylesheet addresses them as such. #}
+<div class="stage-bar" id="stageBar">
+  <button class="stage-btn stage-train-btn active" type="button" data-band="hub">📚 Training Hub<br><small>The path &amp; index</small></button>
+  <button class="stage-btn sky-top-stage" type="button" data-band="ocqs">🚀 1 · Quick Starter<br><small>ocqs &middot; first cluster</small></button>
+  {# --green-roll-delay staggers the sweep; the dashboard keys it off data-stage,
+     which this page does not use, so set it per button instead. #}
+  <button class="stage-btn green-roll-stage" type="button" data-band="ocqp" style="--green-roll-delay:.4s;">🧭 2 · Advanced<br><small>ocqp &middot; 15 modules</small></button>
+  <button class="stage-btn green-roll-stage" type="button" data-band="ockl" style="--green-roll-delay:.8s;">🌊 3 · Kafka<br><small>ockl &middot; 9 missions</small></button>
+  <button class="stage-btn green-roll-stage" type="button" data-band="ocdd" style="--green-roll-delay:1.2s;">🔭 4 · CLI Deep Dive<br><small>ocdd &middot; 80 commands</small></button>
+  <button class="stage-btn green-roll-stage" type="button" data-band="ocda" style="--green-roll-delay:1.6s;">🤖 5 · CLI for AI<br><small>ocda &middot; GPU &middot; serving</small></button>
+  <button class="stage-btn green-roll-stage" type="button" data-band="ocai" style="--green-roll-delay:2s;">🧠 6 · AI Services<br><small>ocai &middot; 9 missions</small></button>
+  <button class="stage-btn sky-top-stage" type="button" data-band="ocqc">🏅 7 · AI Certification<br><small>ocqc &middot; OCCA / OCCX</small></button>
+  <button class="stage-btn" type="button" data-band="ocnew">🧩 Template<br><small>ocnew &middot; authors</small></button>
+</div>
+
+{# Shared lab plumbing (session bootstrap, CSRF, ocLab* helpers, run-cmd
+   wrapper) must load before the bands that call into it. #}
+{% include "partials/_oc_lab_prelude.html" %}
+
+<div class="panel-area">
+  {% include "partials/_panel_training.html" %}
+</div>
+
+{# Collapsible stage cards, the run-cmd hook and the shared OpenRC importer.
+   These run against band markup, so they load after it. #}
+{% include "partials/_oc_lab_scripts.html" %}
+
+<script>
+  /* Wire the stage bar to the bands. trainOpenLab() (in _panel_training.html)
+     expands the band and scrolls to it; "hub" has no band, so it just returns
+     to the index at the top of the panel. */
+  (function () {
+    var bar = document.getElementById('stageBar');
+    if (!bar) return;
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.stage-btn') : null;
+      if (!btn || !bar.contains(btn)) return;
+      var band = btn.getAttribute('data-band');
+      if (!band) return;
+      Array.prototype.forEach.call(bar.querySelectorAll('.stage-btn'), function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      if (band === 'hub') {
+        var panel = document.getElementById('panel-s_train');
+        try { (panel || document.body).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        catch (err) { window.scrollTo(0, 0); }
+        return;
+      }
+      if (typeof window.trainOpenLab === 'function') window.trainOpenLab(band);
+    });
+  })();
+
+  /* Surface who the lab session belongs to. The endpoint is the same one the
+     bands use; a failure here must not stop the labs from working. */
+  fetch('/api/opencenter/lab-session')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      var el = document.getElementById('ait-who');
+      if (!el) return;
+      if (!d || !d.ok) { el.textContent = 'not signed in'; return; }
+      var who = d.learner || d.name || d.subject || 'guest';
+      el.textContent = who + (d.lab_id ? ' · lab ' + d.lab_id : '');
+    })
+    .catch(function () {
+      var el = document.getElementById('ait-who');
+      if (el) el.textContent = 'session unavailable';
+    });
+</script>
 
 </body>
 </html>

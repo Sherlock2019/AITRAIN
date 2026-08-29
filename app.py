@@ -430,19 +430,32 @@ def _opencenter_lab_validate_remote_url(value: str, label: str = "endpoint") -> 
     return raw
 
 
+# Matches only the exact token "./..." — Go's own recursive package pattern.
+# The lookbehind excludes a preceding "." or "/" so "../..." never matches and
+# stays subject to the traversal rule.
+_GO_PACKAGE_WILDCARD_RE = re.compile(r"(?<![\w.$/-])\./\.\.\.(?![\w.])")
+
+
 def _opencenter_lab_command_policy(command_id: str, command: str) -> Tuple[bool, str]:
     """Bound the legacy tutorial command runner to documented lab operations."""
     command_id = str(command_id or "").strip()
     command = str(command or "").strip()
     if not re.fullmatch(
-        r"(?:ocqs|ocqp|clf)-(?:cmd-[A-Za-z0-9_-]+|lab-[A-Za-z0-9_-]+)",
+        r"(?:ocqs|ocqp|ocdd|ocda|clf)-(?:cmd-[A-Za-z0-9_-]+|lab-[A-Za-z0-9_-]+)",
         command_id,
     ):
         return False, "unknown OpenCenter lab operation"
     if not command or len(command) > 30000 or "\x00" in command or "\r" in command:
         return False, "invalid or oversized lab command"
     lowered = command.lower()
-    if ".." in command:
+    # Go's recursive package pattern "./..." is a downward glob - it selects
+    # packages beneath the current directory and cannot reach a parent - but it
+    # contains ".." and so would trip the traversal check below. The CLI deep
+    # dive builds and tests Go from source, so strip that one exact token
+    # first. The lookbehind keeps "../..." out: anything with a real parent
+    # segment is left intact for the check to reject.
+    traversal_probe = _GO_PACKAGE_WILDCARD_RE.sub(" ", command)
+    if ".." in traversal_probe:
         # The lab isolates learners by directory under _OPENCENTER_LAB_BASE, not
         # by OS user or chroot, so ".." is genuinely dangerous here - it is how
         # one learner could reach a sibling session's kubeconfig or credentials
@@ -454,8 +467,8 @@ def _opencenter_lab_command_policy(command_id: str, command: str) -> Tuple[bool,
         # "cd .." clause with nothing else on it. Anything else containing ".."
         # - chained "cd ..;cd ..", "cd ../foo", a ".." inside another path -
         # still hits this check as before.
-        if command.count("..") != 1 or not re.search(
-            r"(?:^|[;&\n]|&&|\|\|)\s*cd\s+\.\.\s*(?=$|[;&\n]|&&|\|\|)", command
+        if traversal_probe.count("..") != 1 or not re.search(
+            r"(?:^|[;&\n]|&&|\|\|)\s*cd\s+\.\.\s*(?=$|[;&\n]|&&|\|\|)", traversal_probe
         ):
             return False, "parent-directory traversal is not allowed in lab commands"
     if str(_OPENCENTER_LAB_BASE).lower() in lowered:
@@ -503,6 +516,15 @@ def _opencenter_lab_command_policy(command_id: str, command: str) -> Tuple[bool,
         "printf ",
         "echo ",
         "test ",
+        # CLI deep dive (ocdd-): the learner builds openCenter-cli from source in
+        # their own lab HOME and drives the test bench against it. Spelled out
+        # per subcommand rather than as a bare "go " - that would match any
+        # command containing the word, which is not an allowlist.
+        "go build",
+        "go test",
+        "go vet",
+        "gofmt",
+        "bench ",
     )
     if not any(marker in lowered for marker in required_markers):
         return False, "command is outside the OpenCenter training curriculum"
@@ -860,9 +882,12 @@ def opencenter_submit_lab_feedback():
     assert context is not None
     body = request.get_json(force=True, silent=True) or {}
     kind = str(body.get("kind") or "").strip().lower()
-    if kind not in {"improvement", "not_working", "question"}:
+    if kind not in {"improvement", "not_working", "question", "cli_defect"}:
         return jsonify(
-            {"ok": False, "error": "choose improvement, not working, or question"}
+            {
+                "ok": False,
+                "error": "choose improvement, not working, question, or cli_defect",
+            }
         ), 400
     message = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(body.get("message") or "")).strip()
     if len(message) < 5 or len(message) > 2000:
@@ -878,6 +903,55 @@ def opencenter_submit_lab_feedback():
         "lab_id": context["short_id"],
         "created_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
     }
+
+    # A CLI defect carries the test bench's Finding shape (internal/e2e.Finding)
+    # so a learner's report merges with the bench's own report.json instead of
+    # living in a second, incompatible format. The classification is a closed
+    # set on purpose: a release gate that cannot tell a provider outage from a
+    # product defect will either block good builds or ship broken ones.
+    if kind == "cli_defect":
+        command = _clean_defect_text(body.get("command"), 300)
+        expected = _clean_defect_text(body.get("expected"), 600)
+        actual = _clean_defect_text(body.get("actual"), 600)
+        if not command:
+            return jsonify({"ok": False, "error": "name the command that misbehaved"}), 400
+        if not expected or not actual:
+            return jsonify(
+                {
+                    "ok": False,
+                    "error": "a defect needs both what you expected and what happened",
+                }
+            ), 400
+        category = str(body.get("category") or "Product defect").strip()
+        if category not in _CLI_DEFECT_CATEGORIES:
+            return jsonify(
+                {
+                    "ok": False,
+                    "error": "category must be one of: " + ", ".join(_CLI_DEFECT_CATEGORIES),
+                }
+            ), 400
+        environment = str(body.get("environment") or "emulated").strip().lower()
+        if environment not in _CLI_DEFECT_ENVIRONMENTS:
+            return jsonify(
+                {
+                    "ok": False,
+                    "error": "environment must be one of: "
+                             + ", ".join(_CLI_DEFECT_ENVIRONMENTS),
+                }
+            ), 400
+        item.update(
+            {
+                "command": command,
+                "environment": environment,
+                "expected": expected,
+                "actual": actual,
+                "cause": _clean_defect_text(body.get("cause"), 600),
+                "category": category,
+                "regression": bool(body.get("regression")),
+                "reproduce": _clean_defect_text(body.get("reproduce"), 400),
+                "cli_version": _clean_defect_text(body.get("cli_version"), 120),
+            }
+        )
     with _OPENCENTER_COHORT_LOCK:
         value = _opencenter_load_cohort(context)
         value["feedback"].append(item)
@@ -925,11 +999,146 @@ def opencenter_answer_lab_feedback():
     return jsonify({"ok": True, "feedback": found})
 
 
+# ── openCenter CLI catalogue (ocdd- deep dive) ──────────────────────────────
+# The deep-dive band is rendered from the test bench's own command catalogue
+# rather than hand-written like the other bands. That file is generated from
+# the CLI's help tree, so a lab built on it cannot drift from the binary it
+# teaches - which is the whole point of a deep dive.
+_CLI_CATALOG_CACHE: Dict[str, Any] = {"path": None, "mtime": None, "data": None}
+_CLI_CATALOG_LOCK = threading.Lock()
+
+# Only these fields reach the browser. The catalogue also carries a "binary"
+# key holding the absolute path of whoever generated it (e.g.
+# /home/<user>/openCenter-cli/bin/opencenter); that is host layout disclosure
+# and no part of the lab needs it.
+_CLI_COMMAND_FIELDS = (
+    "id", "name", "task", "stage", "short", "usage", "needs",
+    "mutating", "is_group", "ready",
+)
+
+
+def _cli_catalog_path() -> Optional[Path]:
+    """Locate the bench's commands.json, or None when it is not installed."""
+    configured = str(os.environ.get("OPENCENTER_CLI_CATALOG", "") or "").strip()
+    candidates = [Path(configured)] if configured else []
+    candidates += [
+        Path(__file__).resolve().parent.parent / "fullopenclitestbench" / "config" / "commands.json",
+        _OPENCENTER_SERVER_HOME / "fullopenclitestbench" / "config" / "commands.json",
+    ]
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate.resolve()
+        except OSError:
+            continue
+    return None
+
+
+def _load_cli_catalog() -> Optional[Dict[str, Any]]:
+    """Read and reshape the catalogue, re-reading only when the file changes."""
+    path = _cli_catalog_path()
+    if path is None:
+        return None
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return None
+    with _CLI_CATALOG_LOCK:
+        cached = _CLI_CATALOG_CACHE
+        if cached["data"] is not None and cached["path"] == str(path) and cached["mtime"] == mtime:
+            return cached["data"]
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(raw, dict):
+            return None
+
+        environments = []
+        for env in raw.get("environments") or []:
+            if not isinstance(env, dict):
+                continue
+            commands = [
+                {field: command.get(field) for field in _CLI_COMMAND_FIELDS}
+                for command in (env.get("commands") or [])
+                if isinstance(command, dict)
+            ]
+            environments.append(
+                {
+                    "id": str(env.get("id") or ""),
+                    "name": str(env.get("name") or ""),
+                    "detail": str(env.get("detail") or ""),
+                    "cluster": str(env.get("cluster") or ""),
+                    "fixture": str(env.get("fixture") or ""),
+                    "commands": commands,
+                }
+            )
+        data = {
+            "version": str(raw.get("version") or ""),
+            "org": str(raw.get("org") or "testbench"),
+            "stage_order": [str(item) for item in (raw.get("stage_order") or [])],
+            "environments": environments,
+            "total_commands": raw.get("total_commands"),
+        }
+        _CLI_CATALOG_CACHE.update({"path": str(path), "mtime": mtime, "data": data})
+        return data
+
+
+@app.get("/api/opencenter/cli-catalog")
+def opencenter_cli_catalog():
+    """The command catalogue the deep-dive band renders itself from.
+
+    Returns configured: false rather than an error when the bench is not
+    installed, so the band can show a setup card instead of an empty page.
+    """
+    data = _load_cli_catalog()
+    if data is None:
+        return jsonify(
+            {
+                "ok": True,
+                "configured": False,
+                "hint": "Point OPENCENTER_CLI_CATALOG at the test bench's "
+                        "config/commands.json, or clone fullopenclitestbench "
+                        "next to this app.",
+            }
+        )
+    return jsonify({"ok": True, "configured": True, **data})
+
+
+# ── Learner-filed CLI defects ───────────────────────────────────────────────
+# A learner's bug report and a bench finding are deliberately the same object:
+# the fields below mirror internal/e2e.Finding in the test bench, so reports
+# filed here merge with the bench's own report.json instead of living in a
+# second, incompatible format.
+_CLI_DEFECT_CATEGORIES = (
+    "Product defect",
+    "Regression",
+    "Provider issue",
+    "Environment issue",
+    "Missing prerequisite",
+    "Invalid configuration",
+    "Expected injected failure",
+    "Test Bench defect",
+    "Cleanup defect",
+)
+_CLI_DEFECT_ENVIRONMENTS = ("emulated", "local", "kind", "real")
+
+
+def _clean_defect_text(value: Any, limit: int) -> str:
+    """Strip control characters and credential-shaped material, then bound it."""
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value or "")).strip()
+    return _opencenter_log_redact(text)[:limit]
+
+
 _OPENCENTER_LOG_FIELDS = (
     "record_type", "cohort", "lab_id", "learner", "role",
     "kind", "stage", "message", "answer", "answered_by",
     "organization", "cluster", "provider",
     "completed_checks", "total_checks", "status",
+    # CLI deep dive: a cli_defect row is a bench Finding, so the export can be
+    # read next to report.json instead of being reconciled with it by hand.
+    "command", "environment", "expected", "actual", "cause",
+    "category", "regression", "reproduce", "cli_version",
     "created_at", "answered_at", "updated_at",
 )
 
@@ -943,6 +1152,43 @@ _OPENCENTER_SECRET_PATTERN = re.compile(
 def _opencenter_log_redact(value: Any) -> str:
     """Strip credential-shaped material before it leaves the lab as a file."""
     return _OPENCENTER_SECRET_PATTERN.sub(r"\1[REDACTED]", str(value or ""))
+
+
+def _csv_cell(value: Any) -> str:
+    """Render a safe spreadsheet cell without exporting raw probe output.
+
+    Copied verbatim from the dashboard's r6_scan_appraisal so the training-log
+    export keeps the same formula-injection guard. Inlined rather than imported:
+    that module is the migration scanner, and nothing else here needs it.
+    """
+    if isinstance(value, (list, tuple)):
+        value = " | ".join(str(item) for item in value)
+    value = "" if value is None else str(value)
+    if value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        value = "'" + value
+    return value
+
+
+# Credential-shaped assignments in the two shapes an exported file can carry
+# them: "key: value" (YAML, conf) and "KEY=value" (.env, shell, tfvars).
+_EXPORT_REDACT_PATTERNS = (
+    re.compile(
+        r"(?im)^(\s*[^#\n]*(?:password|secret|token|private_key|api[_-]?key"
+        r"|application_credential_secret)[^:=\n]*:\s*).*$"
+    ),
+    re.compile(
+        r"(?im)^(\s*(?:export\s+)?[^#\s=]*(?:password|secret|token|private_key"
+        r"|api[_-]?key)[^\s=]*\s*=\s*).*$"
+    ),
+)
+
+
+def _redact_export_text(path: Path) -> str:
+    """Blank credential-shaped assignments in a text file bound for an export."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for pattern in _EXPORT_REDACT_PATTERNS:
+        text = pattern.sub(r"\1REDACTED_FOR_TRAINING_EXPORT", text)
+    return text
 
 
 def _opencenter_training_log_rows(context: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -969,22 +1215,37 @@ def _opencenter_training_log_rows(context: Dict[str, Any]) -> List[Dict[str, Any
             }
         )
     for item in value["feedback"]:
-        rows.append(
-            {
-                "record_type": "feedback",
-                "cohort": cohort,
-                "lab_id": item.get("lab_id", ""),
-                "learner": item.get("author", ""),
-                "role": item.get("author_role", ""),
-                "kind": item.get("kind", ""),
-                "stage": item.get("stage", ""),
-                "message": _opencenter_log_redact(item.get("message")),
-                "answer": _opencenter_log_redact(item.get("answer")),
-                "answered_by": item.get("answered_by", ""),
-                "created_at": item.get("created_at", ""),
-                "answered_at": item.get("answered_at", ""),
-            }
-        )
+        row = {
+            "record_type": "defect" if item.get("kind") == "cli_defect" else "feedback",
+            "cohort": cohort,
+            "lab_id": item.get("lab_id", ""),
+            "learner": item.get("author", ""),
+            "role": item.get("author_role", ""),
+            "kind": item.get("kind", ""),
+            "stage": item.get("stage", ""),
+            "message": _opencenter_log_redact(item.get("message")),
+            "answer": _opencenter_log_redact(item.get("answer")),
+            "answered_by": item.get("answered_by", ""),
+            "created_at": item.get("created_at", ""),
+            "answered_at": item.get("answered_at", ""),
+        }
+        if item.get("kind") == "cli_defect":
+            # Already redacted on the way in; redact again on the way out so a
+            # record written by an older build cannot bypass the guard.
+            row.update(
+                {
+                    "command": _opencenter_log_redact(item.get("command")),
+                    "environment": item.get("environment", ""),
+                    "expected": _opencenter_log_redact(item.get("expected")),
+                    "actual": _opencenter_log_redact(item.get("actual")),
+                    "cause": _opencenter_log_redact(item.get("cause")),
+                    "category": item.get("category", ""),
+                    "regression": "yes" if item.get("regression") else "no",
+                    "reproduce": _opencenter_log_redact(item.get("reproduce")),
+                    "cli_version": item.get("cli_version", ""),
+                }
+            )
+        rows.append(row)
     rows.sort(key=lambda row: str(row.get("created_at") or row.get("updated_at") or ""))
     return rows
 
@@ -1018,10 +1279,6 @@ def opencenter_training_log():
 def opencenter_training_log_csv():
     context = _opencenter_lab_context(create=False)
     assert context is not None
-    try:
-        from workflow_dashboard.r6_scan_appraisal import _csv_cell
-    except Exception:
-        from r6_scan_appraisal import _csv_cell
     rows = _opencenter_training_log_rows(context)
     output = io.StringIO(newline="")
     writer = csv.DictWriter(
@@ -1625,6 +1882,41 @@ def opencenter_export_bundle():
             return [scrub(item, key) for item in value]
         return value
 
+    # OpenCenter keeps SSH keys, the age key and the Git token outside the two
+    # exported trees, so nothing below should ever match. These two guards are
+    # here because the bundle asserts credentials_included: false, and that
+    # claim should hold even if a future generator drops a key somewhere new -
+    # a wrong "safe to share" label is worse than a missing file.
+    def _looks_like_key_file(path: Path) -> bool:
+        name = path.name.lower()
+        if name in {"known_hosts", "authorized_keys"} or name.startswith("id_"):
+            return True
+        if path.suffix.lower() in {".pem", ".key", ".ppk", ".p12", ".pfx", ".age", ".agekey"}:
+            return True
+        return "ssh" in [part.lower() for part in path.parts]
+
+    def _contains_key_material(path: Path) -> bool:
+        try:
+            with path.open("rb") as fh:
+                head = fh.read(4096)
+        except OSError:
+            return True  # unreadable: leave it out rather than guess
+        return bool(
+            re.search(
+                rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|PuTTY-User-Key-File|"
+                rb"^ssh-(?:rsa|ed25519|dss) AAAA",
+                head,
+                re.MULTILINE,
+            )
+        )
+
+    # The YAML branch parses and scrubs by key name; every other text format has
+    # to fall back to the line regex rather than being written through untouched.
+    scrubbable_suffixes = {
+        ".json", ".env", ".txt", ".sh", ".conf", ".cfg", ".ini",
+        ".properties", ".tfvars", ".toml", ".md",
+    }
+
     with _zip.ZipFile(buf, "w", _zip.ZIP_DEFLATED) as zf:
         for t in targets:
             if t.is_dir():
@@ -1636,7 +1928,10 @@ def opencenter_export_bundle():
                     ):
                         continue
                     archive_name = str(f.relative_to(root))
-                    if f.suffix.lower() in {".yaml", ".yml"}:
+                    if _looks_like_key_file(f) or _contains_key_material(f):
+                        continue
+                    suffix = f.suffix.lower()
+                    if suffix in {".yaml", ".yml"}:
                         try:
                             parsed = _yaml.safe_load(f.read_text(encoding="utf-8"))
                             rendered = _yaml.safe_dump(
@@ -1644,14 +1939,9 @@ def opencenter_export_bundle():
                             )
                             zf.writestr(archive_name, rendered)
                         except Exception:
-                            zf.writestr(
-                                archive_name,
-                                re.sub(
-                                    r"(?im)^(\s*[^#\n]*(?:password|secret|token|private_key)[^:]*:\s*).*$",
-                                    r"\1REDACTED_FOR_TRAINING_EXPORT",
-                                    f.read_text(encoding="utf-8", errors="replace"),
-                                ),
-                            )
+                            zf.writestr(archive_name, _redact_export_text(f))
+                    elif suffix in scrubbable_suffixes:
+                        zf.writestr(archive_name, _redact_export_text(f))
                     else:
                         zf.write(f, archive_name)
                     count += 1
