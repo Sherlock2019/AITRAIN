@@ -852,9 +852,12 @@ def opencenter_publish_lab_result():
         "pushed_ok": bool(verified_readiness.get("pushed_ok")),
         "deployment_verified": bool(reported_readiness.get("deployment_verified")),
     }
-    provider = str(body.get("provider") or "openstack").lower()
+    # kind is the default target across every band: it needs only Docker, costs
+    # nothing and creates no cloud resources, so a learner can finish a lab
+    # without credentials. OpenStack stays available for the production flow.
+    provider = str(body.get("provider") or "kind").lower()
     if provider not in {"openstack", "kind"}:
-        provider = "openstack"
+        provider = "kind"
     result = {
         "learner_id": context["identity"]["id"],
         "learner": context["identity"]["display"],

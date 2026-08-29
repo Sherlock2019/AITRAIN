@@ -909,6 +909,11 @@ bin/opencenter cluster show testbench/tb-bogus 2&gt;/dev/null | grep -i type || 
             o.textContent = env.name + ' (' + env.commands.length + ')';
             envSelect.appendChild(o);
           });
+          // kind is the lab default everywhere: it needs only Docker and
+          // creates no cloud resources, so the browser opens on the
+          // environment the learner can actually run against.
+          var hasKind = d.environments.some(function (env) { return env.id === 'kind'; });
+          if (hasKind) envSelect.value = 'kind';
           window.ocddRenderCatalog();
         })
         .catch(function () {

@@ -873,6 +873,54 @@ class OpenCenterCliDeepDiveBands(unittest.TestCase):
         self.assertFalse(ok)
 
 
+class OpenCenterKindIsTheDefaultTarget(unittest.TestCase):
+    """Every band targets kind unless the learner asks for otherwise: it needs
+    only Docker, costs nothing and creates no cloud resources, so a lab can be
+    finished without credentials. A result posted with no provider used to be
+    recorded as openstack, which mislabels the whole cohort's training log."""
+
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(TESTING=True)
+
+    def _client(self):
+        client = app.test_client()
+        client.post(
+            "/api/opencenter/training-login",
+            json={"name": "Kind Default", "role": "Student"},
+        )
+        token = client.get("/api/opencenter/lab-session").get_json()["csrf"]
+        return client, {"X-OpenCenter-Lab-CSRF": token}
+
+    def test_a_result_with_no_provider_is_recorded_as_kind(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-result",
+            json={"org": "kindorg", "cluster": "kindcluster"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        self.assertEqual(response.get_json()["result"]["provider"], "kind")
+
+    def test_an_unrecognised_provider_falls_back_to_kind(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-result",
+            json={"org": "kindorg", "cluster": "kindcluster", "provider": "azure"},
+            headers=headers,
+        )
+        self.assertEqual(response.get_json()["result"]["provider"], "kind")
+
+    def test_openstack_is_still_available_when_asked_for(self):
+        client, headers = self._client()
+        response = client.post(
+            "/api/opencenter/lab-result",
+            json={"org": "kindorg", "cluster": "kindcluster", "provider": "openstack"},
+            headers=headers,
+        )
+        self.assertEqual(response.get_json()["result"]["provider"], "openstack")
+
+
 class OpenCenterCliCatalogEndpoint(unittest.TestCase):
     """The catalogue is read from the test bench's commands.json, which carries
     the absolute path of whoever generated it. That is host layout disclosure

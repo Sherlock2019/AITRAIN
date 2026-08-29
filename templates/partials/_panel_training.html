@@ -38,29 +38,102 @@
       /* Match the OpenCenter stage: relocated lab bands should use the entire
          training workspace instead of being squeezed into a 1320px wrapper. */
       #panel-s_train .trn-wrap { width:100%; max-width:none; margin:0; padding:6px 0 48px; }
+      /* ── Hero: centred, macOS "vibrancy" treatment ─────────────────────────
+         Frosted translucent panel, a specular highlight along the top edge and
+         a slow diagonal sheen, the way a macOS window title area catches light.
+         Layered shadows rather than one flat drop, and SF Pro through the
+         --ios-font stack so the type matches the rest of the palette. */
       #panel-s_train .trn-hero {
-        position:relative; overflow:hidden; border-radius:var(--trn-rlg);
-        border:1px solid var(--trn-sep); margin-bottom:20px; padding:34px 36px 30px;
-        background:linear-gradient(135deg,#ffffff 0%,#F2F7FF 54%,#E5F0FF 100%);
-        box-shadow:var(--trn-sh2);
+        position:relative; overflow:hidden; border-radius:22px;
+        border:1px solid rgba(255,255,255,.75);
+        margin:0 0 22px; padding:46px 40px 40px; text-align:center;
+        background:
+          radial-gradient(120% 140% at 50% -20%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.55) 42%, rgba(255,255,255,0) 70%),
+          linear-gradient(155deg, #F7FBFF 0%, #EAF2FF 34%, #E6EDFF 58%, #F3EDFF 100%);
+        -webkit-backdrop-filter:saturate(180%) blur(22px);
+        backdrop-filter:saturate(180%) blur(22px);
+        box-shadow:
+          inset 0 1px 0 rgba(255,255,255,.95),
+          inset 0 -1px 0 rgba(0,64,221,.06),
+          0 1px 2px rgba(16,24,40,.05),
+          0 12px 28px -8px rgba(16,24,40,.14),
+          0 34px 64px -22px rgba(0,64,221,.22);
       }
+      /* Slow specular sweep. Purely decorative, so it is skipped entirely for
+         anyone who has asked for reduced motion. */
+      #panel-s_train .trn-hero::after {
+        content:''; position:absolute; inset:-60% -30%; pointer-events:none;
+        background:linear-gradient(72deg, transparent 38%, rgba(255,255,255,.62) 48%, rgba(255,255,255,.9) 51%, rgba(255,255,255,.62) 54%, transparent 64%);
+        transform:translateX(-38%) rotate(6deg);
+        animation:trnSheen 8.5s ease-in-out infinite;
+      }
+      @keyframes trnSheen {
+        0%, 62%  { transform:translateX(-42%) rotate(6deg); opacity:0; }
+        70%      { opacity:.85; }
+        100%     { transform:translateX(42%) rotate(6deg); opacity:0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #panel-s_train .trn-hero::after { animation:none; opacity:0; }
+      }
+      #panel-s_train .trn-hero > * { position:relative; z-index:1; }
+
       #panel-s_train .trn-badge {
-        display:inline-flex; align-items:center; gap:8px; margin-bottom:16px;
-        border-radius:980px; border:1px solid rgba(0,122,255,.28); background:rgba(255,255,255,.92);
-        padding:7px 15px; font-size:10.5px; font-weight:600; letter-spacing:.16em;
+        display:inline-flex; align-items:center; gap:8px; margin:0 auto 18px;
+        border-radius:980px; border:1px solid rgba(0,122,255,.22);
+        background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(255,255,255,.78));
+        box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 2px 8px rgba(0,64,221,.10);
+        padding:7px 16px; font-size:10.5px; font-weight:600; letter-spacing:.16em;
         text-transform:uppercase; color:var(--ios-blue-text, #0040DD);
       }
-      #panel-s_train .trn-badge i { width:8px; height:8px; border-radius:50%; background:var(--trn-blue); }
-      #panel-s_train .trn-hero h1 {
-        margin:0; font-size:40px; line-height:1.1; font-weight:700; color:var(--trn-label); letter-spacing:-.022em;
+      #panel-s_train .trn-badge i {
+        width:8px; height:8px; border-radius:50%; background:var(--trn-blue);
+        box-shadow:0 0 0 3px rgba(10,124,255,.18);
       }
-      #panel-s_train .trn-hero h1 span { display:block; color:var(--trn-blue); }
-      #panel-s_train .trn-hero p { margin:16px 0 0; max-width:760px; font-size:15px; line-height:1.72; color:var(--trn-label2); }
+
+      #panel-s_train .trn-hero h1 {
+        margin:0; font-size:46px; line-height:1.06; font-weight:800;
+        letter-spacing:-.032em; color:var(--trn-label);
+        /* Gradient fill with a graphite-to-blue fall, the macOS title look.
+           color: above stays as the fallback wherever background-clip:text is
+           unsupported, so the title is never invisible. */
+        background:linear-gradient(180deg, #0B1220 0%, #23324A 58%, #0040DD 100%);
+        -webkit-background-clip:text; background-clip:text;
+        -webkit-text-fill-color:transparent;
+      }
+      /* The product line. Not background-clipped: it carries its own colour so
+         the two lines read as title and subtitle rather than one gradient. */
+      #panel-s_train .trn-hero h1 span {
+        display:block; margin-top:10px;
+        font-size:26px; font-weight:700; letter-spacing:-.012em; line-height:1.28;
+        -webkit-text-fill-color:initial;
+        background:none; color:var(--trn-blue);
+      }
+      #panel-s_train .trn-hero h1 span b {
+        font-weight:800; color:#0040DD;
+        text-shadow:0 1px 0 rgba(255,255,255,.7);
+      }
+      #panel-s_train .trn-hero h1 span i {
+        font-style:normal; color:rgba(60,60,67,.38); margin:0 9px; font-weight:600;
+      }
+      #panel-s_train .trn-hero p {
+        margin:18px auto 0; max-width:780px; font-size:15px; line-height:1.72;
+        color:var(--trn-label2);
+      }
+      /* Centred, glassy, no left rule - a left border reads as left-aligned
+         even when the text inside is centred. */
       #panel-s_train .trn-note {
-        margin-top:18px; border-left:3px solid var(--trn-blue); border-radius:0 var(--trn-r) var(--trn-r) 0;
-        background:rgba(255,255,255,.82); padding:11px 15px; font-size:12.5px; color:var(--trn-label2); max-width:760px;
+        margin:20px auto 0; max-width:760px; border-radius:14px;
+        border:1px solid rgba(0,122,255,.16);
+        background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.72));
+        box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 2px 10px rgba(16,24,40,.05);
+        padding:12px 18px; font-size:12.5px; color:var(--trn-label2);
       }
       #panel-s_train .trn-note b { color:var(--ios-blue-text, #0040DD); }
+      @media (max-width: 720px) {
+        #panel-s_train .trn-hero { padding:34px 20px 30px; }
+        #panel-s_train .trn-hero h1 { font-size:34px; }
+        #panel-s_train .trn-hero h1 span { font-size:19px; }
+      }
       #panel-s_train .trn-grid {
         display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-bottom:22px;
       }
@@ -263,17 +336,16 @@
     <div class="trn-wrap">
 
       <div class="trn-hero">
-        <div class="trn-badge"><i></i>Training &amp; Tutorials</div>
-        <h1>OpenCenter Training<span>Boot Camp · Advanced Labs · Certification</span></h1>
-        <p>Every OpenCenter training programme in one place &mdash; from the first cluster deployment in an
-          isolated sandbox, through the full sixteen-module advanced curriculum including Kafka event
-          streaming, to the certification blueprint. Each programme keeps its own progress, logs and lab
+        <div class="trn-badge"><i></i>AI Training Center</div>
+        <h1>AI Training Center<span><b>OpenCenter</b><i>&middot;</i><b>Kafka</b><i>&middot;</i><b>OpenStack</b><i>&middot;</i><b>Palantir</b><i>&middot;</i><b>Uniphore</b><i>&middot;</i>AI Training</span></h1>
+        <p>Seven programmes in one sequence &mdash; from your first cluster in an isolated sandbox, through
+          the advanced curriculum and the Kafka event backbone, into the CLI deep dive and governed
+          enterprise AI, ending in certification. Each programme keeps its own progress, logs and lab
           session.</p>
         <div class="trn-note">
-          <b>One live copy.</b> These are the same lab surfaces that appear under
-          Stage&nbsp;2 &rarr; Flex to OpenCenter K8 Replatform &rarr; OpenCenter. Opening this stage brings them
-          here; opening any other stage returns them. Your session, entered credentials and progress are never
-          duplicated or reset by the move.
+          <b>Everything runs on Kind by default.</b> Every lab targets a local Kind cluster on Docker &mdash;
+          no cloud credentials, no spend, nothing created outside your own sandbox. Switch any lab to
+          OpenStack&nbsp;/&nbsp;FLEX when you want the production flow.
         </div>
       </div>
 

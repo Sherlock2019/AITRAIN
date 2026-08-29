@@ -1042,7 +1042,7 @@ opencenter secrets validate advanced-lab</pre>
           try{_svcs=window._qp?window._qp.services:_svcs;}catch(e){}
           return {
             org:_v('ocqp-org')||window.OCQS_DEFAULT_ORG||'myorg', cluster:_v('ocqp-cluster')||window.OCQS_DEFAULT_CLUSTER||'cluster1',
-            env:_v('ocqp-env')||'dev', provider:_v('ocqp-provider')||'openstack',
+            env:_v('ocqp-env')||'dev', provider:_v('ocqp-provider')||'kind',
             authUrl:ocqpAuthUrlForRegion(_v('ocqp-authurl')||'https://keystone.api.iad3.rackspacecloud.com/v3/', _v('ocqp-region')),
             region:ocqpCanonicalRegion(_v('ocqp-region'), _v('ocqp-authurl')), authType:_v('ocqp-authtype')||'password',
             username:_v('ocqp-username'), password:_v('ocqp-password'),
@@ -2324,7 +2324,7 @@ opencenter secrets validate advanced-lab</pre>
           org:    v('ocqp-org') || window.OCQS_DEFAULT_ORG || 'myorg',
           cluster:v('ocqp-cluster') || window.OCQS_DEFAULT_CLUSTER || 'cluster1',
           env:    v('ocqp-env') || 'dev',
-          provider: v('ocqp-provider') || 'openstack',
+          provider: v('ocqp-provider') || 'kind',
           authUrl:  v('ocqp-authurl') || 'https://keystone.api.iad3.rackspacecloud.com/v3/',
           region:   v('ocqp-region') || 'IAD3',
           authType: v('ocqp-authtype') || 'password',
@@ -2400,7 +2400,7 @@ opencenter secrets validate advanced-lab</pre>
         var org = slug(s.org) || window.OCQS_DEFAULT_ORG || 'myorg';
         var cluster = slug(s.cluster) || window.OCQS_DEFAULT_CLUSTER || 'cluster1';
         var env = (s.env === 'production' || s.env === 'staging') ? s.env : 'dev';
-        var provider = (s.provider || 'openstack').trim().toLowerCase();
+        var provider = (s.provider || 'kind').trim().toLowerCase();
         var st = document.getElementById('ocqp-update-identity-status');
         var out = document.getElementById('ocqp-out-2');
         if(!ocqpValidateClusterOrgPair(true)){

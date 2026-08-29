@@ -425,7 +425,7 @@ opencenter cluster --help</div>
               <div>
                 <label class="ocqs-label">Target Provider</label>
                 <select class="ocqs-select" id="ocqs-provider" onchange="if(this.value==='kind'||this.value==='openstack'){ocqsSetProvider(this.value);}else{ocqsUpdate();}">
-                  <option value="openstack" selected>openstack</option><option value="kind">kind (local)</option><option value="vmware">vmware</option><option value="baremetal">baremetal</option>
+                  <option value="kind" selected>kind (local) &mdash; default</option><option value="openstack">openstack</option><option value="vmware">vmware</option><option value="baremetal">baremetal</option>
                 </select>
               </div>
             </div>
@@ -702,7 +702,7 @@ opencenter cluster --help</div>
           try{_svcs=window._qs?window._qs.services:_svcs;}catch(e){}
           return {
             org:_v('ocqs-org')||window.OCQS_DEFAULT_ORG||'myorg', cluster:_v('ocqs-cluster')||window.OCQS_DEFAULT_CLUSTER||'cluster1',
-            env:_v('ocqs-env')||'dev', provider:_v('ocqs-provider')||'openstack',
+            env:_v('ocqs-env')||'dev', provider:_v('ocqs-provider')||'kind',
             authUrl:ocqsAuthUrlForRegion(_v('ocqs-authurl')||'https://keystone.api.iad3.rackspacecloud.com/v3/', _v('ocqs-region')),
             region:ocqsCanonicalRegion(_v('ocqs-region'), _v('ocqs-authurl')), authType:_v('ocqs-authtype')||'password',
             username:_v('ocqs-username'), password:_v('ocqs-password'),
@@ -3119,7 +3119,7 @@ kubectl describe kustomization &lt;name&gt; -n flux-system</div>
           org:    v('ocqs-org') || window.OCQS_DEFAULT_ORG || 'myorg',
           cluster:v('ocqs-cluster') || window.OCQS_DEFAULT_CLUSTER || 'cluster1',
           env:    v('ocqs-env') || 'dev',
-          provider: v('ocqs-provider') || 'openstack',
+          provider: v('ocqs-provider') || 'kind',
           authUrl:  v('ocqs-authurl') || 'https://keystone.api.iad3.rackspacecloud.com/v3/',
           region:   v('ocqs-region') || 'IAD3',
           authType: v('ocqs-authtype') || 'password',
@@ -3195,7 +3195,7 @@ kubectl describe kustomization &lt;name&gt; -n flux-system</div>
         var org = slug(s.org) || window.OCQS_DEFAULT_ORG;
         var cluster = slug(s.cluster) || window.OCQS_DEFAULT_CLUSTER;
         var env = (s.env === 'production' || s.env === 'staging') ? s.env : 'dev';
-        var provider = (s.provider || 'openstack').trim().toLowerCase();
+        var provider = (s.provider || 'kind').trim().toLowerCase();
         var st = document.getElementById('ocqs-update-identity-status');
         var out = document.getElementById('ocqs-out-2');
         if(!ocqsValidateClusterOrgPair(true)){
